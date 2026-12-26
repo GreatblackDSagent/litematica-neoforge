@@ -5,13 +5,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 
 import fi.dy.masa.litematica.render.schematic.ChunkRenderLayers;
 import fi.dy.masa.litematica.render.schematic.OverlayRenderType;
 
-@Environment(EnvType.CLIENT)
 public class ByteBufferBuilderCacheSchematic implements AutoCloseable
 {
     public static final List<ChunkSectionLayer> BLOCK_LAYERS = ChunkRenderLayers.BLOCK_RENDER_LAYERS;
