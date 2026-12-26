@@ -4,14 +4,12 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
 
-import fi.dy.masa.malilib.util.data.tag.CompoundData;
-import fi.dy.masa.malilib.util.nbt.NbtView;
+import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.materials.IMaterialList;
+import fi.dy.masa.litematica.materials.MaterialListBlockEntityInfo;
 import fi.dy.masa.litematica.materials.MaterialListEntityInfo;
 import fi.dy.masa.litematica.selection.AreaSelection;
 
@@ -28,11 +26,25 @@ public class TaskCountBlocksArea extends TaskCountBlocksBase
     protected void countAtPosition(BlockPos pos)
     {
         BlockState stateClient = this.clientWorld.getBlockState(pos);
+
+        // We also count AIR here
+        if (Configs.Generic.MATERIAL_LIST_BLOCK_ENTITY_DATA.getBooleanValue() && stateClient.hasBlockEntity())
+        {
+            MaterialListBlockEntityInfo info = MaterialListBlockEntityInfo.create(this.clientWorld, pos.immutable(), stateClient);
+
+            if (info != null)
+            {
+                this.blockEntityTotal.addTo(info, 1);
+                return;
+            }
+        }
+
         this.countsTotal.addTo(stateClient, 1);
     }
 
     /**
      * Only counts Pick Stack entities (Cushions, Item Frames, Armor Stands, etc.)
+     * -- This does not cause nearly as much lag as Block Entities; and usually only grabs the "client" available NBT
      */
     @Override
     protected void countEntitiesInBox(final AABB aabb, final List<Entity> clientEntities, final List<Entity> schematicEntities)
@@ -41,19 +53,11 @@ public class TaskCountBlocksArea extends TaskCountBlocksBase
         {
             if (aabb.contains(entry.position()))
             {
-                ItemStack pickStack = entry.getPickResult();
+                MaterialListEntityInfo info = MaterialListEntityInfo.create(this.clientWorld, entry);
 
-                if (pickStack != null && !pickStack.isEmpty())
+                if (info != null)
                 {
-                    NbtView view = NbtView.getWriter(this.clientWorld.registryAccess());
-                    entry.save(view.getWriter());
-                    Vec3 pos = entry.position();
-                    CompoundData data = view.readData();
-
-                    if (data != null && !data.isEmpty())
-                    {
-                        this.entitiesTotal.addTo(new MaterialListEntityInfo(pos, data, pickStack), 1);
-                    }
+                    this.entitiesTotal.addTo(info, 1);
                 }
             }
         }

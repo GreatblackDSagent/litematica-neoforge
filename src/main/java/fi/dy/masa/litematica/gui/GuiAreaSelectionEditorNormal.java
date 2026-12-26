@@ -7,16 +7,15 @@ import net.minecraft.core.BlockPos;
 import fi.dy.masa.malilib.config.options.ConfigHotkey;
 import fi.dy.masa.malilib.gui.*;
 import fi.dy.masa.malilib.gui.Message.MessageType;
-import fi.dy.masa.malilib.gui.button.ButtonBase;
-import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.ButtonOnOff;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.*;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.interfaces.ITextFieldListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.gui.wrappers.TextFieldType;
 import fi.dy.masa.malilib.interfaces.IStringConsumerFeedback;
 import fi.dy.masa.malilib.util.StringUtils;
+import fi.dy.masa.malilib.util.gui.GuiObfuscatedUtils;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.malilib.util.position.PositionUtils.CoordinateType;
 import fi.dy.masa.litematica.config.Configs;
@@ -81,6 +80,7 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
             this.createSelectionEditFields();
             this.addSubRegionFields(this.xOrigin, this.yNext);
             this.updateCheckBoxes();
+            this.mc.textInputManager().startTextInput(this.textFieldSelectionName);
         }
         else
         {
@@ -273,10 +273,19 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
                 break;
         }
 
-        GuiTextFieldInteger textField = new GuiTextFieldInteger(x + offset, y, width, 16, this.font);
-        TextFieldListener listener = new TextFieldListener(coordType, corner, this);
-        textField.setValueWrapper(text);
-        this.addTextField(textField, listener);
+        if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+        {
+            GuiTextFieldGeneric textField = new GuiTextFieldGeneric(x + offset, y, width, 16, this.font);
+            textField.setValueWrapper(GuiObfuscatedUtils.OBFUSCATED_VALUE);
+            this.addTextField(textField, new GuiObfuscatedUtils.ObfuscatedTextListener(), TextFieldType.STRING);
+        }
+        else
+        {
+            GuiTextFieldInteger textField = new GuiTextFieldInteger(x + offset, y, width, 16, this.font);
+            TextFieldListener listener = new TextFieldListener(coordType, corner, this);
+            textField.setValueWrapper(text);
+            this.addTextField(textField, listener);
+        }
 
         this.createCoordinateButton(x + offset + width + 4, y, corner, coordType, type);
     }
@@ -418,7 +427,7 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
         }
     }
 
-    protected static class ButtonListener implements IButtonActionListener
+    protected static class ButtonListener implements IButtonActionHandler
     {
         private final GuiAreaSelectionEditorNormal parent;
         private final Type type;
@@ -434,12 +443,12 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
         }
 
         @Override
-        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        public boolean handleAction(ButtonBase button, int mouseButton)
         {
             int amount = mouseButton == ScanCodes.OFFSET_MOUSE_RIGHT ? -1 : 1;
-            if (GuiBase.isCtrlDown()) { amount *= 100; }
-            if (GuiBase.isShiftDown()) { amount *= 10; }
-            if (GuiBase.isAltDown()) { amount *= 5; }
+            if (InputUtils.isCtrlDown()) {amount *= 100; }
+            if (InputUtils.isShiftDown()) { amount *= 10; }
+            if (InputUtils.isAltDown()) { amount *= 5; }
 
             this.parent.setNextMessageType(MessageType.ERROR);
 
@@ -469,7 +478,7 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
                     {
                         manager.switchSelectionMode();
                         manager.openEditGui(null);
-                        return;
+                        return true;
                     }
 
                     break;
@@ -479,7 +488,7 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
                     break;
 
                 case CREATE_SCHEMATIC:
-                    SchematicUtils.saveSchematic(GuiBase.isShiftDown());
+                    SchematicUtils.saveSchematic(InputUtils.isShiftDown());
                     break;
 
                 case ANALYZE_AREA:
@@ -489,7 +498,7 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
                     GuiMaterialList gui = new GuiMaterialList(list);
                     GuiBase.openGui(gui);
                     list.reCreateMaterialList(); // This is after changing the GUI, so that the task message goes to the new GUI
-                    return;
+                    return true;
                 }
 
                 case CREATE_SUB_REGION:
@@ -543,6 +552,14 @@ public class GuiAreaSelectionEditorNormal extends GuiListBase<String, WidgetSele
             }
 
             this.parent.initGui(); // Re-create buttons/text fields
+            return true;
+        }
+
+        @Override
+        public boolean handleScroll(ButtonBase button, double mouseX, double mouseY, double horizontalAmount, double verticalAmount)
+        {
+            int mouseButton = verticalAmount < 0 ? ScanCodes.OFFSET_MOUSE_RIGHT : ScanCodes.OFFSET_MOUSE_LEFT;
+            return this.handleAction(button, mouseButton);
         }
 
         public enum Type

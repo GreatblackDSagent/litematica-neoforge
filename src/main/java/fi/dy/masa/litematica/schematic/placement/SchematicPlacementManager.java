@@ -5,6 +5,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import javax.annotation.Nullable;
 import com.google.common.collect.ImmutableList;
@@ -29,7 +30,6 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiConfirmAction;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.interfaces.IConfirmationListener;
-import fi.dy.masa.malilib.network.PacketSplitter;
 import fi.dy.masa.malilib.util.InfoUtils;
 import fi.dy.masa.malilib.util.LayerMode;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -115,7 +115,7 @@ public class SchematicPlacementManager
 
     protected boolean hasTimeToExecuteMoreTasks()
     {
-        return (System.nanoTime() - DataManager.getClientTickStartTime()) <= 35000000L;
+        return (System.nanoTime() - DataManager.getInstance().getClientTickStartTime()) <= 35000000L;
     }
 
     public boolean canHandleChunk(ClientLevel clientWorld, int chunkX, int chunkZ)
@@ -948,7 +948,17 @@ public class SchematicPlacementManager
             {
                 schematicPlacement.moveSubRegionTo(schematicPlacement.getSelectedSubRegionName(), pos, InfoUtils.INFO_MESSAGE_CONSUMER);
 
-                String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                String posStr;
+
+                if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                {
+                    posStr = "x: ???, y: ???, z: ???";
+                }
+                else
+                {
+                    posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                }
+
                 InfoUtils.showGuiOrActionBarMessage(MessageType.SUCCESS, "litematica.message.placement.moved_subregion_to", posStr);
             }
             // Moving the origin point
@@ -961,6 +971,18 @@ public class SchematicPlacementManager
                 {
                     String posStrOld = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
                     String posStrNew = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+
+                    if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                    {
+                        posStrOld = "x: ???, y: ???, z: ???";
+                        posStrNew = "x: ???, y: ???, z: ???";
+                    }
+                    else
+                    {
+                        posStrOld = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
+                        posStrNew = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    }
+
                     InfoUtils.showGuiOrActionBarMessage(MessageType.SUCCESS, "litematica.message.placement.moved_placement_origin", posStrOld, posStrNew);
                 }
             }
@@ -1032,9 +1054,18 @@ public class SchematicPlacementManager
                 final int partsCount = this.getPlacementPartsInChunkCount(cx, cz);
                 final boolean tasks = PlacementManagerDaemonHandler.INSTANCE.hasAnyTasksFor(cx, cz);
 
-                chat.addClientSystemMessage(
-                        StringUtils.translateAsText(PmCommand.PREFIX+".display_chunk_debug.base", cx, cz, chunk.getState(), timeCreated)
-                );
+                if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                {
+                    chat.addClientSystemMessage(
+                            StringUtils.translateAsText(PmCommand.PREFIX+".display_chunk_debug.base", 0, 0, chunk.getState(), timeCreated)
+                    );
+                }
+                else
+                {
+                    chat.addClientSystemMessage(
+                            StringUtils.translateAsText(PmCommand.PREFIX+".display_chunk_debug.base", cx, cz, chunk.getState(), timeCreated)
+                    );
+                }
                 chat.addClientSystemMessage(
                         StringUtils.translateAsText(PmCommand.PREFIX+".display_chunk_debug.entities", entCount, teCount)
                 );
@@ -1047,9 +1078,18 @@ public class SchematicPlacementManager
             }
             else
             {
-                chat.addClientSystemMessage(
-                        StringUtils.translateAsText(PmCommand.PREFIX+".display_chunk_debug.not_loaded", cx, cz)
-                );
+                if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                {
+                    chat.addClientSystemMessage(
+                            StringUtils.translateAsText(PmCommand.PREFIX + ".display_chunk_debug.not_loaded", 0, 0)
+                    );
+                }
+                else
+                {
+                    chat.addClientSystemMessage(
+                            StringUtils.translateAsText(PmCommand.PREFIX + ".display_chunk_debug.not_loaded", cx, cz)
+                    );
+                }
             }
         }
     }
@@ -1058,9 +1098,18 @@ public class SchematicPlacementManager
     {
         if (this.worldSupplier.get() != null)
         {
-            chat.addClientSystemMessage(
-                    StringUtils.translateAsText(PmCommand.PREFIX+".mark_chunk_for_rebuild", cx, cz)
-            );
+            if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+            {
+                chat.addClientSystemMessage(
+                        StringUtils.translateAsText(PmCommand.PREFIX + ".mark_chunk_for_rebuild", 0, 0)
+                );
+            }
+            else
+            {
+                chat.addClientSystemMessage(
+                        StringUtils.translateAsText(PmCommand.PREFIX + ".mark_chunk_for_rebuild", cx, cz)
+                );
+            }
 
             this.markChunkForRebuild(cx, cz);
         }
@@ -1202,11 +1251,16 @@ public class SchematicPlacementManager
         SchematicHolder.getInstance().clearLoadedSchematics();
     }
 
+    public boolean isEmpty()
+    {
+        return this.schematicPlacements.isEmpty();
+    }
+
     public JsonObject toJson()
     {
         JsonObject obj = new JsonObject();
 
-        if (this.schematicPlacements.size() > 0)
+        if (!this.isEmpty())
         {
             JsonArray arr = new JsonArray();
             int selectedIndex = 0;
@@ -1264,12 +1318,16 @@ public class SchematicPlacementManager
 
                 if (el.isJsonObject())
                 {
-                    SchematicPlacement placement = SchematicPlacement.fromJson(el.getAsJsonObject());
+//                    SchematicPlacement placement = SchematicPlacement.fromJson(el.getAsJsonObject());
+//
+//                    if (placement != null)
+//                    {
+//                        this.addSchematicPlacement(placement, false);
+//                    }
 
-                    if (placement != null)
-                    {
-                        this.addSchematicPlacement(placement, false);
-                    }
+                    PlacementManagerDaemonHandler.INSTANCE.addTask(new PlacementManagerTaskOther(SchematicWorldHandler::getSchematicWorld, 0, 0, () ->
+                            this.loadPlacementWrapper(el.getAsJsonObject()))
+                    );
                 }
                 else
                 {
@@ -1278,13 +1336,40 @@ public class SchematicPlacementManager
                 }
             }
 
-            if (index >= 0 && index < this.schematicPlacements.size())
-            {
-                this.selectedPlacement = this.schematicPlacements.get(index);
-            }
+//            if (index >= 0 && index < this.schematicPlacements.size())
+//            {
+//                this.selectedPlacement = this.schematicPlacements.get(index);
+//            }
+            AtomicInteger indexRef = new AtomicInteger(index);
+
+            PlacementManagerDaemonHandler.INSTANCE.addTask(new PlacementManagerTaskOther(SchematicWorldHandler::getSchematicWorld, 0, 0, () ->
+                    this.updateEmptySelectedPlacementWrapper(indexRef.get())
+            ));
         }
 
-        OverlayRenderer.getInstance().updatePlacementCache();
+//        OverlayRenderer.getInstance().updatePlacementCache();
+
+        PlacementManagerDaemonHandler.INSTANCE.addTask(new PlacementManagerTaskOther(SchematicWorldHandler::getSchematicWorld, 0, 0, () ->
+                OverlayRenderer.getInstance().updatePlacementCache()
+        ));
+    }
+
+    private void loadPlacementWrapper(JsonObject obj)
+    {
+        SchematicPlacement placement = SchematicPlacement.fromJson(obj);
+
+        if (placement != null)
+        {
+            this.addSchematicPlacement(placement, false);
+        }
+    }
+
+    private void updateEmptySelectedPlacementWrapper(int index)
+    {
+        if (index >= 0 && index < this.schematicPlacements.size())
+        {
+            this.selectedPlacement = this.schematicPlacements.get(index);
+        }
     }
 
     public static class PlacementPart

@@ -16,8 +16,10 @@ import fi.dy.masa.malilib.hotkeys.*;
 import fi.dy.masa.malilib.interfaces.IValueChangeCallback;
 import fi.dy.masa.malilib.util.InfoUtils;
 import fi.dy.masa.malilib.util.LayerMode;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.config.Hotkeys;
+import fi.dy.masa.litematica.data.CachedTagManager;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.data.EntityDataManager;
 import fi.dy.masa.litematica.gui.*;
@@ -47,6 +49,10 @@ public class KeyCallbacks
         Configs.Generic.PLACEMENT_MANAGER_THREAD_COUNT.setValueChangeCallback(threadCountChangeCallback);
         Configs.Generic.PICK_BLOCKABLE_SLOTS.setValueChangeCallback(valueChangeCallback);
         Configs.Generic.ENTITY_DATA_SYNC.setValueChangeCallback((config) -> EntityDataManager.getInstance().onEntityDataSyncToggled(config));
+        Configs.Generic.MATERIAL_LIST_ENTITY_DATA_WHITELIST.setValueChangeCallback(
+                (cfg) ->
+                        CachedTagManager.parseEntityDataWhitelist(Configs.Generic.MATERIAL_LIST_ENTITY_DATA_WHITELIST.getStrings())
+        );
 
         Configs.Visuals.ENABLE_AREA_SELECTION_RENDERING.setValueChangeCallback(renderChangeCallback);
         Configs.Visuals.ENABLE_PLACEMENT_BOXES_RENDERING.setValueChangeCallback(renderChangeCallback);
@@ -56,7 +62,6 @@ public class KeyCallbacks
         Configs.Visuals.ENABLE_SCHEMATIC_OVERLAY.setValueChangeCallback(renderChangeCallback);
         Configs.Visuals.ENABLE_SCHEMATIC_OVERLAY_CULLING.setValueChangeCallback(renderChangeCallback);
         Configs.Visuals.ENABLE_SCHEMATIC_RENDERING.setValueChangeCallback(renderChangeCallback);
-//        Configs.Visuals.ENABLE_SCHEMATIC_ENTITY_HITBOXES.setValueChangeCallback(renderChangeCallback); // Not needed
         Configs.Visuals.ENABLE_SCHEMATIC_FAKE_LIGHTING.setValueChangeCallback(renderChangeCallback);
         Configs.Visuals.IGNORE_CROP_AGE.setValueChangeCallback(renderChangeCallback);
         Configs.Visuals.OVERLAY_REDUCED_INNER_SIDES.setValueChangeCallback(renderChangeCallback);
@@ -162,6 +167,15 @@ public class KeyCallbacks
             PlacementManagerDaemonHandler.INSTANCE.resetThreadCount(config, Minecraft.getInstance().level == null);
         }
     }
+
+//    private static class RenderThreadCountChangeCallback implements IValueChangeCallback<ConfigInteger>
+//    {
+//        @Override
+//        public void onValueChanged(ConfigInteger config)
+//        {
+//            ChunkRenderDaemonHandler.INSTANCE.resetThreadCount(config, Minecraft.getInstance().level == null);
+//        }
+//    }
 
     private static class RenderChangeCallback implements IValueChangeCallback<ConfigBoolean>
     {
@@ -740,7 +754,17 @@ public class KeyCallbacks
                     {
                         BlockPos pos = BlockPos.containing(this.mc.player.position());
                         area.setExplicitOrigin(pos);
-                        String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                        String posStr;
+
+                        if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                        {
+                            posStr = "x: ???, y: ???, z: ???";
+                        }
+                        else
+                        {
+                            posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                        }
+
                         InfoUtils.printActionbarMessage("litematica.message.set_area_origin", posStr);
                         return true;
                     }
@@ -760,8 +784,18 @@ public class KeyCallbacks
                         Corner corner = key == Hotkeys.SET_SELECTION_BOX_POSITION_1.getKeybind() ? Corner.CORNER_1 : Corner.CORNER_2;
                         area.setSelectedSubRegionCornerPos(pos, corner);
 
-                        String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
-                        InfoUtils.printActionbarMessage("litematica.message.set_selection_box_point", corner.ordinal(), posStr);
+                        String posStr;
+
+                        if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                        {
+                            posStr = "x: ???, y: ???, z: ???";
+                        }
+                        else
+                        {
+                            posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                        }
+
+                        InfoUtils.sendVanillaMessage(StringUtils.translateAsText("litematica.message.set_selection_box_point", corner.ordinal(), posStr).copy());
                         return true;
                     }
                 }
@@ -775,7 +809,17 @@ public class KeyCallbacks
                 {
                     BlockPos pos = selection.getEffectiveOrigin();
 
-                    String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    String posStr;
+
+                    if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                    {
+                        posStr = "x: ???, y: ???, z: ???";
+                    }
+                    else
+                    {
+                        posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    }
+
                     InfoUtils.showInGameMessage(MessageType.SUCCESS,
                                                 "litematica.message.schematic_edit_replace_selection", posStr
                     );

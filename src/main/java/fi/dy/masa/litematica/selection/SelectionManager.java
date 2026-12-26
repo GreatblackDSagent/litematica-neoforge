@@ -24,6 +24,7 @@ import fi.dy.masa.malilib.gui.interfaces.IMessageConsumer;
 import fi.dy.masa.malilib.util.FileNameUtils;
 import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.InfoUtils;
+import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.json.JsonUtils;
 import fi.dy.masa.litematica.Litematica;
 import fi.dy.masa.litematica.config.Configs;
@@ -376,7 +377,17 @@ public class SelectionManager
             {
                 if (printMessage)
                 {
-                    String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    String posStr;
+
+                    if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                    {
+                        posStr = "x: ???, y: ???, z: ???";
+                    }
+                    else
+                    {
+                        posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    }
+
                     InfoUtils.showGuiOrActionBarMessage(MessageType.SUCCESS, "litematica.message.added_selection_box", posStr);
                 }
 
@@ -404,7 +415,17 @@ public class SelectionManager
 
             if (selection.createNewSubRegionBox(pos, name) != null)
             {
-                String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                String posStr;
+
+                if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                {
+                    posStr = "x: ???, y: ???, z: ???";
+                }
+                else
+                {
+                    posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                }
+
                 feedback.addMessage(MessageType.SUCCESS, "litematica.message.added_selection_box", posStr);
 
                 return true;
@@ -587,8 +608,18 @@ public class SelectionManager
                         area.getSelectedSubRegionBox().setSelectedCorner(corner);
                     }
 
-                    String posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
-                    InfoUtils.printActionbarMessage("litematica.message.set_selection_box_point", cornerIndex, posStr);
+                    String posStr;
+
+                    if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                    {
+                        posStr = "x: ???, y: ???, z: ???";
+                    }
+                    else
+                    {
+                        posStr = String.format("x: %d, y: %d, z: %d", pos.getX(), pos.getY(), pos.getZ());
+                    }
+
+                    InfoUtils.sendVanillaMessage(StringUtils.translateAsText("litematica.message.set_selection_box_point", cornerIndex, posStr).copy());
                 }
             }
         }
@@ -605,8 +636,20 @@ public class SelectionManager
             BlockPos old = area.getEffectiveOrigin();
             area.setExplicitOrigin(newOrigin);
 
-            String posStrOld = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
-            String posStrNew = String.format("x: %d, y: %d, z: %d", newOrigin.getX(), newOrigin.getY(), newOrigin.getZ());
+            String posStrOld;
+            String posStrNew;
+
+            if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+            {
+                posStrOld = "x: ???, y: ???, z: ???";
+                posStrNew = "x: ???, y: ???, z: ???";
+            }
+            else
+            {
+                posStrOld = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
+                posStrNew = String.format("x: %d, y: %d, z: %d", newOrigin.getX(), newOrigin.getY(), newOrigin.getZ());
+            }
+
             InfoUtils.showGuiOrActionBarMessage(MessageType.SUCCESS, "litematica.message.moved_area_origin", posStrOld, posStrNew);
         }
     }
@@ -794,34 +837,43 @@ public class SelectionManager
         }
     }
 
+    public boolean isEmpty()
+    {
+        return  this.mode.equals(Configs.InfoOverlays.DEFAULT_SELECTION_MODE.getOptionListValue()) &&
+                this.selections.isEmpty();
+    }
+
     public JsonObject toJson()
     {
         JsonObject obj = new JsonObject();
 
-        obj.add("mode", new JsonPrimitive(this.mode.name()));
-
-        try
+        if (!this.isEmpty())
         {
-            for (Map.Entry<String, AreaSelection> entry : this.selections.entrySet())
+            obj.add("mode", new JsonPrimitive(this.mode.name()));
+
+            try
             {
-                JsonUtils.writeJsonToFile(entry.getValue().toJson(), Path.of(entry.getKey()));
+                for (Map.Entry<String, AreaSelection> entry : this.selections.entrySet())
+                {
+                    JsonUtils.writeJsonToFile(entry.getValue().toJson(), Path.of(entry.getKey()));
+                }
             }
-        }
-        catch (Exception e)
-        {
-            Litematica.LOGGER.warn("Exception while writing area selections to disk", e);
-        }
+            catch (Exception e)
+            {
+                Litematica.LOGGER.warn("Exception while writing area selections to disk", e);
+            }
 
-        AreaSelection current = this.currentSelectionId != null ? this.selections.get(this.currentSelectionId) : null;
+            AreaSelection current = this.currentSelectionId != null ? this.selections.get(this.currentSelectionId) : null;
 
-        // Clear the loaded selections, except for the currently selected one
-        this.selections.clear();
-        this.readOnlySelections.clear();
+            // Clear the loaded selections, except for the currently selected one
+            this.selections.clear();
+            this.readOnlySelections.clear();
 
-        if (current != null)
-        {
-            obj.add("current", new JsonPrimitive(this.currentSelectionId));
-            this.selections.put(this.currentSelectionId, current);
+            if (current != null)
+            {
+                obj.add("current", new JsonPrimitive(this.currentSelectionId));
+                this.selections.put(this.currentSelectionId, current);
+            }
         }
 
         return obj;

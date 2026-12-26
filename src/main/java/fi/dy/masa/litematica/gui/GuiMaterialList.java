@@ -25,6 +25,7 @@ import fi.dy.masa.malilib.util.FileUtils;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.ItemType;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.malilib.util.input.ScanCodes;
 import fi.dy.masa.malilib.util.time.TimeFormat;
 import fi.dy.masa.litematica.Reference;
@@ -42,6 +43,7 @@ import fi.dy.masa.litematica.util.BlockInfoListType;
 public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMaterialListEntry, WidgetListMaterialList>
                              implements ICompletionListener
 {
+    private List<ButtonBase> cachedButtons;
     private final MaterialListBase materialList;
     private ExportType exportType = ExportType.WRITE_TO_FILE;
     private boolean isNarrow;
@@ -63,6 +65,8 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
         {
             DataManager.setMaterialList(materialList);
         }
+
+        this.cachedButtons = new ArrayList<>();
     }
 
     @Override
@@ -85,6 +89,17 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
         this.createMultiplier();
         this.createButtons();
         this.createCounts();
+    }
+
+    private void addCachedButton(ButtonBase button)
+    {
+        this.cachedButtons.add(button);
+    }
+
+    private void clearCachedButtons()
+    {
+        this.widgets.removeAll(this.cachedButtons);
+        this.cachedButtons.clear();
     }
 
     private void createMultiplier()
@@ -221,6 +236,7 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
         }
 
         this.addButton(button, new ButtonListener(type, this));
+        this.addCachedButton(button);
 
         return button.getWidth();
     }
@@ -290,15 +306,15 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
         public void setOptionListValue(IConfigOptionListEntry value)
         {
             GuiMaterialList.this.exportType = (GuiMaterialList.ExportType) value;
-            GuiMaterialList.this.clearButtons();
+            GuiMaterialList.this.clearCachedButtons();
             GuiMaterialList.this.createButtons();
         }
     }
 
-    private record ButtonListener(Type type, GuiMaterialList parent) implements IButtonActionListener
+    private record ButtonListener(Type type, GuiMaterialList parent) implements IButtonActionHandler
     {
         @Override
-        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        public boolean handleAction(ButtonBase button, int mouseButton)
         {
             MaterialListBase materialList = this.parent.materialList;
 
@@ -348,8 +364,8 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
                     if (this.parent.exportType == ExportType.WRITE_TO_FILE)
                     {
                         Path dir = FileUtils.getConfigDirectory().resolve(Reference.MOD_ID);
-                        boolean csv = GuiBase.isShiftDown();
-                        boolean json = GuiBase.isAltDown();
+                        boolean csv = InputUtils.isShiftDown();
+                        boolean json = InputUtils.isAltDown();
                         Path file;
 
                         if (json)
@@ -387,8 +403,8 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
                     {
                         Minecraft mc = Minecraft.getInstance();
                         Path jsonDir = FileUtils.getConfigDirectory().resolve(Reference.MOD_ID);
-                        boolean missingOnly = GuiBase.isShiftDown();
-                        boolean craftingOnly = GuiBase.isAltDown();
+                        boolean missingOnly = InputUtils.isShiftDown();
+                        boolean craftingOnly = InputUtils.isAltDown();
                         final String dateExt = "_" + TimeFormat.REGULAR.formatNow();
                         String fileName = "raw_material_list_recipe_details" + (missingOnly ? "_missing_only" : "") + dateExt;
                         MaterialListJson jsonWriter = new MaterialListJson();
@@ -459,6 +475,7 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
             }
 
             this.parent.initGui(); // Re-create buttons/text fields
+            return true;
         }
 
         private MaterialListCustom getMaterialListCustom(MaterialListBase materialList)
@@ -477,7 +494,7 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
 
         private DataDump getMaterialListDump(MaterialListBase materialList, boolean csv)
         {
-            DataDump dump = new DataDump(6, csv ? DataDump.Format.CSV : DataDump.Format.ASCII);
+            DataDump dump = new DataDump(8, csv ? DataDump.Format.CSV : DataDump.Format.ASCII);
             int multiplier = materialList.getMultiplier();
 
             ArrayList<MaterialListEntry> list = new ArrayList<>(materialList.getMaterialsFiltered(false));
@@ -489,22 +506,27 @@ public class GuiMaterialList extends GuiListBase<MaterialListEntry, WidgetMateri
                 int total = entry.getCountTotal() * multiplier;
                 int missing = multiplier > 1 ? total : entry.getCountMissing();
                 int available = entry.getCountAvailable();
+                double stackTotal = (double) total / stackSize;
+                double stackMissing = (double) missing / stackSize;
                 double boxTotal = (double) total / (27D * stackSize);
                 double boxMissing = (double) missing / (27D * stackSize);
                 dump.addData(entry.getStack().getHoverName().getString(),
                              String.valueOf(total), String.valueOf(missing), String.valueOf(available),
+                             String.format("%.02f ST", stackTotal), String.format("%.02f ST", stackMissing),
                              String.format("%.02f SB", boxTotal), String.format("%.02f SB", boxMissing)
                 );
             }
 
             String titleTotal = multiplier > 1 ? String.format("Total (x%d)", multiplier) : "Total";
-            dump.addTitle("Item", titleTotal, "Missing", "Available", "Total (sb)", "Missing (sb)");
+            dump.addTitle("Item", titleTotal, "Missing", "Available", "Total (stack)", "Missing (stack)", "Total (box)", "Missing (box)");
             dump.addHeader(materialList.getTitle());
             dump.setColumnProperties(1, DataDump.Alignment.RIGHT, true); // total
             dump.setColumnProperties(2, DataDump.Alignment.RIGHT, true); // missing
             dump.setColumnProperties(3, DataDump.Alignment.RIGHT, true); // available
-            dump.setColumnProperties(4, DataDump.Alignment.RIGHT, false); // boxTotal
-            dump.setColumnProperties(5, DataDump.Alignment.RIGHT, false); // boxMissing
+            dump.setColumnProperties(4, DataDump.Alignment.RIGHT, false); // stackTotal
+            dump.setColumnProperties(5, DataDump.Alignment.RIGHT, false); // stackMissing
+            dump.setColumnProperties(6, DataDump.Alignment.RIGHT, false); // boxTotal
+            dump.setColumnProperties(7, DataDump.Alignment.RIGHT, false); // boxMissing
             dump.setSort(false);
             dump.setUseColumnSeparator(true);
 

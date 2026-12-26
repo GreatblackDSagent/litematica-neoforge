@@ -36,6 +36,7 @@
         "easyplace.MixinMinecraft_easyPlace",
         "entity.MixinAbstractSignEditScreen",
         "entity.MixinClientMannequin",
+        "hud.MixinDebugScreenEntries",
         "hud.MixinDebugScreenEntryList",
         "hud.MixinDebugScreenOverlay",
         "model.IMixinBlockModelSet",
@@ -49,6 +50,7 @@
         "network.MixinClientCommonPacketListenerImpl",
         "network.MixinClientPacketListener",
         "render.IMixinGameRenderer",
+        "render.IMixinSectionBufferBuilder",
         "render.MixinBindGroupLayouts",
         "render.MixinEntityHitboxDebugRenderer",
         "render.MixinEntityRenderDispatcher",
@@ -57,6 +59,7 @@
         "render.MixinLevelRenderer",
         "render.MixinRenderPipelines",
         "screen.IMixinAbstractContainerScreen",
+        "screen.MixinAbstractContainerScreen",
         "screen.MixinVideoSettingsScreen",
         "world.MixinClientLevel"
     ],

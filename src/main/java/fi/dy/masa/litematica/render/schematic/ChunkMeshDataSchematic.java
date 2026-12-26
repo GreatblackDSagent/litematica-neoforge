@@ -1,6 +1,8 @@
 package fi.dy.masa.litematica.render.schematic;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -17,6 +19,8 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.block.entity.BlockEntity;
 
 import fi.dy.masa.litematica.Litematica;
+import fi.dy.masa.litematica.render.schematic.buffers.MeshDataSchematic;
+import fi.dy.masa.litematica.render.schematic.cache.MeshDataCacheSchematic;
 
 public class ChunkMeshDataSchematic implements AutoCloseable
 {
@@ -33,13 +37,13 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 	public static final ChunkMeshDataSchematic EMPTY = new ChunkMeshDataSchematic()
 	{
 		@Override
-		protected void saveMeshData(ChunkSectionLayer layer, @NonNull MeshData meshData)
+		protected void saveMeshData(ChunkSectionLayer layer, @NonNull MeshDataSchematic meshData)
 		{
 			throw new UnsupportedOperationException();
 		}
 
 		@Override
-		protected void saveMeshData(OverlayRenderType type, @NonNull MeshData meshData)
+		protected void saveMeshData(OverlayRenderType type, @NonNull MeshDataSchematic meshData)
 		{
 			throw new UnsupportedOperationException();
 		}
@@ -99,17 +103,17 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 		}
 	};
 
-	private final ChunkMeshCache chunkMeshCache;
-	private final HashMap<ChunkSectionLayer, DrawState> blockDrawStates;
-	private final HashMap<OverlayRenderType, DrawState> overlayDrawStates;
+	private final MeshDataCacheSchematic meshDataCacheSchematic;
+	private final ConcurrentHashMap<ChunkSectionLayer, DrawState> blockDrawStates;
+	private final ConcurrentHashMap<OverlayRenderType, DrawState> overlayDrawStates;
 	private final Map<ChunkSectionLayer, AtomicBoolean> blockVboUploaded;
 	private final Map<ChunkSectionLayer, AtomicBoolean> blockIboUploaded;
 	private final Map<OverlayRenderType, AtomicBoolean> overlayVboUploaded;
 	private final Map<OverlayRenderType, AtomicBoolean> overlayIboUploaded;
-	private final Map<ChunkSectionLayer, MeshData.SortState> blockSortingData;
-	private final Map<OverlayRenderType, MeshData.SortState> overlaySortingData;
-	private final List<BlockEntity> blockEntities;
-	private final List<BlockEntity> noCullBlockEntities;
+	private final ConcurrentHashMap<ChunkSectionLayer, MeshData.SortState> blockSortingData;
+	private final ConcurrentHashMap<OverlayRenderType, MeshData.SortState> overlaySortingData;
+	private final CopyOnWriteArrayList<BlockEntity> blockEntities;
+	private final CopyOnWriteArrayList<BlockEntity> noCullBlockEntities;
 	private VisibilitySet visibility;
 //    private TranslucencyPointOfView translucentPov;
 	private long timeBuilt;
@@ -117,65 +121,65 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 	protected ChunkMeshDataSchematic()
 	{
 		this.timeBuilt = 0L;
-		this.chunkMeshCache = new ChunkMeshCache();
-		this.blockEntities = new ArrayList<>();
-		this.noCullBlockEntities = new ArrayList<>();
+		this.meshDataCacheSchematic = new MeshDataCacheSchematic();
+		this.blockEntities = new CopyOnWriteArrayList<>();
+		this.noCullBlockEntities = new CopyOnWriteArrayList<>();
 		this.visibility = new VisibilitySet();
 //        this.translucentPov = new TranslucencyPointOfView();
 
-		this.blockSortingData = new HashMap<>();
-		this.blockDrawStates = new HashMap<>();
+		this.blockSortingData = new ConcurrentHashMap<>();
+		this.blockDrawStates = new ConcurrentHashMap<>();
 		this.blockVboUploaded = Util.makeEnumMap(ChunkSectionLayer.class, layer -> new AtomicBoolean());
 		this.blockIboUploaded = Util.makeEnumMap(ChunkSectionLayer.class, layer -> new AtomicBoolean());
 
-		this.overlaySortingData = new HashMap<>();
-		this.overlayDrawStates = new HashMap<>();
+		this.overlaySortingData = new ConcurrentHashMap<>();
+		this.overlayDrawStates = new ConcurrentHashMap<>();
 		this.overlayVboUploaded = Util.makeEnumMap(OverlayRenderType.class, type -> new AtomicBoolean());
 		this.overlayIboUploaded = Util.makeEnumMap(OverlayRenderType.class, type -> new AtomicBoolean());
 	}
 
-	protected ChunkMeshCache getChunkMeshCache()
+	protected MeshDataCacheSchematic getChunkMeshCache()
 	{
-		return this.chunkMeshCache;
+		return this.meshDataCacheSchematic;
 	}
 
-	protected void saveMeshData(ChunkSectionLayer layer, @Nonnull MeshData meshData)
+	protected void saveMeshData(ChunkSectionLayer layer, @Nonnull MeshDataSchematic meshData)
 	{
-		this.chunkMeshCache.saveMeshData(layer, meshData);
+		this.meshDataCacheSchematic.saveMeshData(layer, meshData);
 //		LOGGER.warn("[Mesh] saveMeshData(): layer: [{}] --> VBO-POS: [{}]", layer.label(), meshData.vertexBuffer().position());
 	}
 
-	protected void saveMeshData(OverlayRenderType type, @Nonnull MeshData meshData)
+	protected void saveMeshData(OverlayRenderType type, @Nonnull MeshDataSchematic meshData)
 	{
-		this.chunkMeshCache.saveMeshData(type, meshData);
+		this.meshDataCacheSchematic.saveMeshData(type, meshData);
 //		LOGGER.warn("[Mesh] saveMeshData(): type: [{}] --> VBO-POS: [{}]", type.name(), meshData.vertexBuffer().position());
 	}
 
-	protected boolean hasMeshData(ChunkSectionLayer layer)
+	public boolean hasMeshData(ChunkSectionLayer layer)
 	{
-		return this.chunkMeshCache.hasMeshData(layer);
+		return this.meshDataCacheSchematic.hasMeshData(layer);
 	}
 
 	protected boolean hasMeshData(OverlayRenderType type)
 	{
-		return this.chunkMeshCache.hasMeshData(type);
+		return this.meshDataCacheSchematic.hasMeshData(type);
 	}
 
 	@Nullable
-	protected MeshData getMeshDataOrNull(ChunkSectionLayer layer)
+	protected MeshDataSchematic getMeshDataOrNull(ChunkSectionLayer layer)
 	{
-		return this.chunkMeshCache.getMeshDataOrNull(layer);
+		return this.meshDataCacheSchematic.getMeshDataOrNull(layer);
 	}
 
 	@Nullable
-	protected MeshData getMeshDataOrNull(OverlayRenderType type)
+	protected MeshDataSchematic getMeshDataOrNull(OverlayRenderType type)
 	{
-		return this.chunkMeshCache.getMeshDataOrNull(type);
+		return this.meshDataCacheSchematic.getMeshDataOrNull(type);
 	}
 
 	private void closeChunkMeshCache()
 	{
-		this.chunkMeshCache.closeAll();
+		this.meshDataCacheSchematic.closeAll();
 	}
 
 	public boolean canSeeEachOther(final Direction direction1, final Direction direction2)
@@ -190,12 +194,12 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 				this.timeBuilt < 1L;
 	}
 
-	public List<BlockEntity> getBlockEntities()
+	public CopyOnWriteArrayList<BlockEntity> getBlockEntities()
 	{
 		return this.blockEntities;
 	}
 
-	public List<BlockEntity> getNoCullBlockEntities()
+	public CopyOnWriteArrayList<BlockEntity> getNoCullBlockEntities()
 	{
 		return this.noCullBlockEntities;
 	}
@@ -250,7 +254,7 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 
 		for (ChunkSectionLayer layer : blockLayersUsed)
 		{
-			MeshData meshData = this.getMeshDataOrNull(layer);
+			MeshDataSchematic meshData = this.getMeshDataOrNull(layer);
 
 			if (meshData != null)
 			{
@@ -267,7 +271,7 @@ public class ChunkMeshDataSchematic implements AutoCloseable
 
 		for (OverlayRenderType type : overlaysUsed)
 		{
-			MeshData meshData = this.getMeshDataOrNull(type);
+			MeshDataSchematic meshData = this.getMeshDataOrNull(type);
 
 			if (meshData != null)
 			{

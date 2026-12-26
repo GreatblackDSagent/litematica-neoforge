@@ -37,7 +37,7 @@ public class WorldLoadListener implements IWorldLoadListener
         // Save the settings before the integrated server gets shut down
         if (worldBefore != null)
         {
-            DataManager.save();
+            DataManager.getInstance().save();
         }
         if (worldAfter != null)
         {
@@ -62,7 +62,7 @@ public class WorldLoadListener implements IWorldLoadListener
             Litematica.debugLog("onWorldLoadPost(): Init BlockStateFlattening DataFixer [Test: {}]", BlockStateData.upgradeBlock("minecraft:air"));
             SchematicConversionMaps.computeMaps();
             Configs.checkBaseLanguage();
-            DataManager.load();
+            DataManager.getInstance().load();
             EntityDataManager.getInstance().onWorldJoin();
             CachedTagManager.startCache();
 	        LitematicaDebugHud.INSTANCE.checkConfig();
@@ -72,7 +72,7 @@ public class WorldLoadListener implements IWorldLoadListener
         else
         {
             TemporaryWorldManager.INSTANCE.clear();
-            DataManager.clear();
+            DataManager.getInstance().clear();
         }
     }
 }

@@ -8,7 +8,7 @@ import fi.dy.masa.malilib.gui.GuiTextInput;
 import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetDirectoryEntry;
 import fi.dy.masa.malilib.gui.widgets.WidgetFileBrowserBase.DirectoryEntry;
@@ -65,8 +65,8 @@ public class GuiAreaSelectionManager extends GuiListBase<DirectoryEntry, WidgetD
 
     protected void reCreateGuiElements()
     {
-        this.clearButtons();
-	    this.clearWidgets();        // todo check
+//        this.clearButtons();
+	    this.clearWidgets();
 
         int x = this.getScreenWidth() - 13;
         int y = 24;
@@ -173,10 +173,10 @@ public class GuiAreaSelectionManager extends GuiListBase<DirectoryEntry, WidgetD
         return new WidgetAreaSelectionBrowser(listX, listY, 100, 100, this, this.getSelectionListener());
     }
 
-	private record ButtonListener(ButtonType type, GuiAreaSelectionManager gui) implements IButtonActionListener
+	private record ButtonListener(ButtonType type, GuiAreaSelectionManager gui) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
 			if (this.type == ButtonType.NEW_SELECTION)
 			{
@@ -205,13 +205,15 @@ public class GuiAreaSelectionManager extends GuiListBase<DirectoryEntry, WidgetD
 				DataManager.getSelectionManager().setCurrentSelection(null);
 				this.gui.reCreateGuiElements();
 			}
+
+			return true;
 		}
 
 		public enum ButtonType
 		{
-			NEW_SELECTION("litematica.gui.button.area_selections.create_new_selection"),
-			FROM_PLACEMENT("litematica.gui.button.area_selections.create_selection_from_placement"),
-			UNSELECT("litematica.gui.button.area_selections.unselect");
+			NEW_SELECTION       ("litematica.gui.button.area_selections.create_new_selection"),
+			FROM_PLACEMENT      ("litematica.gui.button.area_selections.create_selection_from_placement"),
+			UNSELECT            ("litematica.gui.button.area_selections.unselect");
 
 			private final String labelKey;
 

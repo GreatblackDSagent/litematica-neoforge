@@ -70,6 +70,7 @@ import fi.dy.masa.malilib.util.WorldUtils;
 import fi.dy.masa.litematica.Reference;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.render.IWorldSchematicRenderer;
+import fi.dy.masa.litematica.util.PositionUtils;
 
 public class WorldSchematic extends Level
 {
@@ -91,7 +92,7 @@ public class WorldSchematic extends Level
                           Holder<DimensionType> dimension,
                           @Nullable IWorldSchematicRenderer worldRenderer)
     {
-        super(properties, REGISTRY_KEY, !registryManager.equals(RegistryAccess.EMPTY) ? registryManager : SchematicWorldHandler.INSTANCE.getRegistryManager(), dimension, true, false, 0L, 0);
+        super(properties, REGISTRY_KEY, !registryManager.equals(RegistryAccess.EMPTY) ? registryManager : SchematicWorldHandler.INSTANCE.getRegistryManager(), dimension, true, 0);
 
         this.mc = Minecraft.getInstance();
 
@@ -212,7 +213,7 @@ public class WorldSchematic extends Level
     }
 
     @Override
-    public @Nonnull Holder<Biome> getUncachedNoiseBiome(int biomeX, int biomeY, int biomeZ)
+    public @NonNull Holder<Biome> getUncachedBiome(int x, int y, int z)
     {
         return this.biome;
     }
@@ -590,8 +591,8 @@ public class WorldSchematic extends Level
 	@Override
 	public void explode(@Nullable Entity entity, @Nullable DamageSource damageSource, @Nullable ExplosionDamageCalculator behavior,
 	                    double x, double y, double z, float power, boolean createFire,
-	                    @Nonnull ExplosionInteraction explosionSourceType, @Nonnull ParticleOptions smallParticle, @Nonnull ParticleOptions largeParticle,
-	                    @Nonnull WeightedList<ExplosionParticleInfo> blockParticles, @Nonnull Holder<SoundEvent> soundEvent)
+	                    @Nonnull ExplosionInteraction explosionSourceType, ParticleOptions smallParticle, ParticleOptions largeParticle,
+	                    @Nonnull WeightedList<ExplosionParticleInfo> blockParticles, Holder<SoundEvent> soundEvent)
 	{
 		// NO-OP
 	}
@@ -612,13 +613,13 @@ public class WorldSchematic extends Level
     @Override
     public int getMinY()
     {
-        return this.mc.level != null ? this.mc.level.getMinY() : -64;
+        return this.mc.level != null ? this.mc.level.getMinY() : PositionUtils.DEFAULT_MIN_WORLD_HEIGHT;
     }
 
     @Override
     public int getHeight()
     {
-        return this.mc.level != null ? this.mc.level.getHeight() : 384;
+        return this.mc.level != null ? this.mc.level.getHeight() : (-PositionUtils.DEFAULT_MIN_WORLD_HEIGHT) + PositionUtils.DEFAULT_MAX_WORLD_HEIGHT;
     }
 
     // The following HeightLimitView overrides are to work around an incompatibility with Lithium 0.7.4+
@@ -793,7 +794,7 @@ public class WorldSchematic extends Level
         }
     }
 
-    @Override
+//    @Override
     public @Nonnull String gatherChunkSourceStats()
     {
         // +"/"+ this.entityMap.size()

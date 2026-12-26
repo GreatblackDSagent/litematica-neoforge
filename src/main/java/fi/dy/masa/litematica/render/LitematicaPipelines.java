@@ -2,14 +2,17 @@ package fi.dy.masa.litematica.render;
 
 import org.jetbrains.annotations.ApiStatus;
 
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 
 @ApiStatus.Internal
 public class LitematicaPipelines
 {
+	// todo UNIFORMS
+	public static BindGroupLayout LEGACY_TERRAIN_GROUP;
+	public static BindGroupLayout COLOR_MODULATOR_GROUP;
+
 	// todo LEGACY_TERRAIN Snippet
-    public static BindGroupLayout LEGACY_TERRAIN_GROUP;
 	public static RenderPipeline.Snippet LEGACY_TERRAIN_STAGE;
 	public static RenderPipeline.Snippet LEGACY_TERRAIN_TRANSLUCENT_STAGE;
 

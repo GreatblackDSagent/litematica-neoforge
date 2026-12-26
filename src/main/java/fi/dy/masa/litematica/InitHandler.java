@@ -1,5 +1,7 @@
 package fi.dy.masa.litematica;
 
+import net.minecraft.client.Minecraft;
+
 import fi.dy.masa.malilib.command.ClientCommandHandler;
 import fi.dy.masa.malilib.config.ConfigManager;
 import fi.dy.masa.malilib.event.*;
@@ -8,12 +10,9 @@ import fi.dy.masa.malilib.interfaces.IRenderer;
 import fi.dy.masa.malilib.registry.Registry;
 import fi.dy.masa.malilib.util.data.ModInfo;
 import fi.dy.masa.malilib.util.i18n.i18nMode;
-
-import net.minecraft.client.Minecraft;
-
 import fi.dy.masa.litematica.command.PmCommand;
+import fi.dy.masa.litematica.compat.iris.IrisCompat;
 import fi.dy.masa.litematica.config.Configs;
-import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.data.EntityDataManager;
 import fi.dy.masa.litematica.event.*;
 import fi.dy.masa.litematica.gui.GuiConfigs;
@@ -55,6 +54,7 @@ public class InitHandler implements IInitializationHandler
         TickHandler.getInstance().registerClientTickHandler(new ClientTickHandler());
         TickHandler.getInstance().registerClientTickHandler(EntityDataManager.getInstance());
         TickHandler.getInstance().registerClientTickHandler(PlacementManagerDaemonHandler.INSTANCE);
+//        TickHandler.getInstance().registerClientTickHandler(ChunkRenderDaemonHandler.INSTANCE);
 
         WorldLoadListener listener = new WorldLoadListener();
         WorldLoadHandler.getInstance().registerWorldLoadPreHandler(listener);
@@ -65,7 +65,7 @@ public class InitHandler implements IInitializationHandler
 
         ClientCommandHandler.INSTANCE.registerCommand(new PmCommand());
 
-        DataManager.getAreaSelectionsBaseDirectory();
-        DataManager.getSchematicsBaseDirectory();
+        // Ensure Pipelines are registered from broken Clients (Looking at you again ... Lunar)
+        IrisCompat.registerPipelines();
     }
 }

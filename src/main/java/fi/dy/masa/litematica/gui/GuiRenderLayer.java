@@ -4,7 +4,7 @@ import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.GuiRenderLayerEditBase;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.interfaces.IGuiIcon;
 import fi.dy.masa.malilib.gui.widgets.WidgetCheckBox;
 import fi.dy.masa.malilib.util.StringUtils;
@@ -89,13 +89,14 @@ public class GuiRenderLayer extends GuiRenderLayerEditBase
         return y;
     }
 
-    private record ButtonListenerTab(ConfigGuiTab tab) implements IButtonActionListener
+    private record ButtonListenerTab(ConfigGuiTab tab) implements IButtonActionHandler
     {
         @Override
-        public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+        public boolean handleAction(ButtonBase button, int mouseButton)
         {
             DataManager.setConfigGuiTab(this.tab);
             GuiBase.openGui(new GuiConfigs());
+            return true;
         }
     }
 }

@@ -30,6 +30,7 @@ import fi.dy.masa.litematica.Litematica;
 public class MaterialListCustom extends MaterialListBase
 {
     public static final String JSON_FILE_EXTENSION = ".json";
+    @Deprecated(forRemoval = true)
     public static final String TEXT_FILE_EXTENSION = ".txt";
     private final String name;
     private final Path sourceFile;
@@ -171,6 +172,7 @@ public class MaterialListCustom extends MaterialListBase
      * @return MaterialListCustom instance or null if loading failed
      */
     @Nullable
+    @Deprecated(forRemoval = true)
     public static MaterialListCustom fromTextFile(Path file)
     {
         try (BufferedReader reader = Files.newBufferedReader(file))
@@ -268,10 +270,10 @@ public class MaterialListCustom extends MaterialListBase
         {
             return fromJsonFile(file);
         }
-        else if (fileName.endsWith(TEXT_FILE_EXTENSION))
-        {
-            return fromTextFile(file);
-        }
+//        else if (fileName.endsWith(TEXT_FILE_EXTENSION))
+//        {
+//            return fromTextFile(file);
+//        }
         else
         {
             Litematica.LOGGER.error("MaterialListCustom#fromFile: Unsupported file format '{}' - expected .json or .txt", file);

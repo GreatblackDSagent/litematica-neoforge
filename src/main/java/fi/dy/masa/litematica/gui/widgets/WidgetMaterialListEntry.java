@@ -2,16 +2,20 @@ package fi.dy.masa.litematica.gui.widgets;
 
 import java.util.List;
 import javax.annotation.Nullable;
+
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.world.item.ItemStack;
-import fi.dy.masa.malilib.render.GuiContext;
+
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
-import fi.dy.masa.malilib.gui.button.IButtonActionListener;
+import fi.dy.masa.malilib.gui.button.IButtonActionHandler;
 import fi.dy.masa.malilib.gui.widgets.WidgetListEntrySortable;
+import fi.dy.masa.malilib.render.GuiContext;
 import fi.dy.masa.malilib.render.RenderUtils;
+import fi.dy.masa.malilib.util.InventoryUtils;
 import fi.dy.masa.malilib.util.StringUtils;
+import fi.dy.masa.malilib.util.input.InputUtils;
 import fi.dy.masa.litematica.gui.Icons;
 import fi.dy.masa.litematica.materials.MaterialListBase;
 import fi.dy.masa.litematica.materials.MaterialListBase.SortCriteria;
@@ -155,30 +159,8 @@ public class WidgetMaterialListEntry extends WidgetListEntrySortable<MaterialLis
         switch (column)
         {
             case 0:
-                // Blame AI for this mess
-//                // Column 0 cycles between NAME and CACHE_ORDER
-//                SortCriteria currentCriteria = this.materialList.getSortCriteria();
-//                if (currentCriteria == SortCriteria.NAME)
-//                {
-//                    this.materialList.setSortCriteria(SortCriteria.CACHE_ORDER);
-//                }
-//                else if (currentCriteria == SortCriteria.CACHE_ORDER)
-//                {
-//                    // If already on CACHE_ORDER, toggle reverse (or go back to NAME if reversed)
-//                    if (!this.materialList.getSortInReverse())
-//                    {
-//                        this.materialList.setSortCriteria(SortCriteria.CACHE_ORDER); // toggles reverse
-//                    }
-//                    else
-//                    {
-//                        this.materialList.setSortCriteria(SortCriteria.NAME);
-//                    }
-//                }
-//                else
-//                {
-                    // From any other sort, clicking column 0 goes to NAME
+                // From any other sort, clicking column 0 goes to NAME
                 this.materialList.setSortCriteria(SortCriteria.NAME);
-//                }
                 break;
             case 1:
                 this.materialList.setSortCriteria(SortCriteria.COUNT_TOTAL);
@@ -200,21 +182,24 @@ public class WidgetMaterialListEntry extends WidgetListEntrySortable<MaterialLis
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
         // Draw a lighter background for the hovered and the selected entry
-        if (this.header1 == null && (selected || this.isMouseOver(mouseX, mouseY)))
+        if (this.header1 == null && (selected || this.isMouseOver(ctx.mouseX(), ctx.mouseY())))
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0707070);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0707070);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0707070);
         }
         else if (this.isOdd)
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0101010);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0101010);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0101010);
         }
         // Draw a slightly lighter background for even entries
         else
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0303030);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0303030);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0303030);
         }
 
         int x1 = this.getColumnPosX(0);
@@ -233,7 +218,7 @@ public class WidgetMaterialListEntry extends WidgetListEntrySortable<MaterialLis
                 this.drawString(ctx, x3, y, color, this.header3);
                 this.drawString(ctx, x4, y, color, this.header4);
 
-                this.renderColumnHeader(ctx, mouseX, mouseY, Icons.ARROW_DOWN, Icons.ARROW_UP);
+                this.renderColumnHeader(ctx, ctx.mouseX(), ctx.mouseY(), Icons.ARROW_DOWN, Icons.ARROW_UP);
             }
         }
         else if (this.entry != null)
@@ -258,77 +243,83 @@ public class WidgetMaterialListEntry extends WidgetListEntrySortable<MaterialLis
 
             //mc.getRenderItem().zLevel -= 110;
             y = this.y + 3;
-            RenderUtils.drawRect(ctx, x1, y, 16, 16, 0x20FFFFFF); // light background for the item
+//            RenderUtils.drawRect(ctx, x1, y, 16, 16, 0x20FFFFFF); // light background for the item
+            ctx.drawRect(x1, y, 16, 16, 0x20FFFFFF); // light background for the item
 			ctx.renderItem(this.entry.getStack(), x1, y);
             //mc.getRenderItem().renderItemOverlayIntoGUI(mc.fontRenderer, this.entry.getStack(), x1, y, null);
             //mc.getRenderItem().zLevel += 110;
 
-            super.render(ctx, mouseX, mouseY, selected);
+            super.render(ctx, selected);
         }
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
         if (this.entry != null)
         {
-//            ctx.getMatrices().push();
-			ctx.pose().translate(0, 0);    // , 200
-
-            String header1 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[0]);
-            String header2 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[1]);
-            String header3 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[2]);
-
-            ItemStack stack = this.entry.getStack();
-            String stackName = stack.getHoverName().getString();
-            int multiplier = this.materialList.getMultiplier();
-            int total = this.entry.getCountTotal() * multiplier;
-            int missing = multiplier == 1 ? this.entry.getCountMissing() : total;
-            String strCountTotal = this.getFormattedCountString(total, stack.getMaxStackSize());
-            String strCountMissing = this.getFormattedCountString(missing, stack.getMaxStackSize());
-
-            int w1 = Math.max(this.getStringWidth(header1)       , Math.max(this.getStringWidth(header2)      , this.getStringWidth(header3)));
-            int w2 = Math.max(this.getStringWidth(stackName) + 20, Math.max(this.getStringWidth(strCountTotal), this.getStringWidth(strCountMissing)));
-            int totalWidth = w1 + w2 + 60;
-
-            int x = mouseX + 10;
-            int y = mouseY - 10;
-
-            if (x + totalWidth - 20 >= this.width)
+            if (InputUtils.isAltDown() && InventoryUtils.hasDataItems(this.entry.getData()))
             {
-                x -= totalWidth + 20;
+                RenderUtils.renderDataItemsPreview(ctx, this.entry.getStack(), this.entry.getData(), ctx.mouseX(), ctx.mouseY(), false);
             }
 
-            int x1 = x + 10;
-            int x2 = x1 + w1 + 20;
-
-            // Draw a Background Mask to hide Button Widgets behind it (Hack-around)
-            fi.dy.masa.litematica.render.RenderUtils.renderBackgroundMask(ctx, x + 1, y + 1, totalWidth - 2, 58);
-            RenderUtils.drawOutlinedBox(ctx, x, y, totalWidth, 60, 0xFF000000, GuiBase.COLOR_HORIZONTAL_BAR);
-            y += 6;
-            int y1 = y;
-            y += 4;
-
-            this.drawString(ctx, x1     , y, 0xFFFFFFFF, header1);
-            this.drawString(ctx, x2 + 20, y, 0xFFFFFFFF, stackName);
-            y += 16;
-
-            this.drawString(ctx, x1, y, 0xFFFFFFFF, header2);
-            this.drawString(ctx, x2, y, 0xFFFFFFFF, strCountTotal);
-            y += 16;
-
-            this.drawString(ctx, x1, y, 0xFFFFFFFF, header3);
-            this.drawString(ctx, x2, y, 0xFFFFFFFF, strCountMissing);
-
-            RenderUtils.drawRect(ctx, x2, y1, 16, 16, 0x20FFFFFF); // light background for the item
-
-            //mc.getRenderItem().zLevel += 100;
-			ctx.renderItem(stack, x2, y1);
-            //mc.getRenderItem().renderItemOverlayIntoGUI(mc.fontRenderer, stack, x1, y, null);
-            //mc.getRenderItem().zLevel -= 100;
-
-//            ctx.getMatrices().pop();
+            this.renderHoveredBlockInfo(ctx, selected);
         }
+    }
+
+    private void renderHoveredBlockInfo(GuiContext ctx, boolean selected)
+    {
+        ctx.pose().translate(0, 0);    // , 200
+
+        String header1 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[0]);
+        String header2 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[1]);
+        String header3 = GuiBase.TXT_BOLD + StringUtils.translate(HEADERS[2]);
+
+        ItemStack stack = this.entry.getStack();
+        String stackName = stack.getHoverName().getString();
+        int multiplier = this.materialList.getMultiplier();
+        int total = this.entry.getCountTotal() * multiplier;
+        int missing = multiplier == 1 ? this.entry.getCountMissing() : total;
+        String strCountTotal = this.getFormattedCountString(total, stack.getMaxStackSize());
+        String strCountMissing = this.getFormattedCountString(missing, stack.getMaxStackSize());
+
+        int w1 = Math.max(this.getStringWidth(header1)       , Math.max(this.getStringWidth(header2)      , this.getStringWidth(header3)));
+        int w2 = Math.max(this.getStringWidth(stackName) + 20, Math.max(this.getStringWidth(strCountTotal), this.getStringWidth(strCountMissing)));
+        int totalWidth = w1 + w2 + 60;
+
+        int x = ctx.mouseX() + 10;
+        int y = ctx.mouseY() - 10;
+
+        if (x + totalWidth - 20 >= this.width)
+        {
+            x -= totalWidth + 20;
+        }
+
+        int x1 = x + 10;
+        int x2 = x1 + w1 + 20;
+
+        // Draw a Background Mask to hide Button Widgets behind it (Hack-around)
+//        fi.dy.masa.litematica.render.RenderUtils.renderBackgroundMask(ctx, x + 1, y + 1, totalWidth - 2, 58);
+//        RenderUtils.drawOutlinedBox(ctx, x, y, totalWidth, 60, 0xFF000000, GuiBase.COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(x, y, totalWidth, 60, 0xFF000000, GuiBase.COLOR_HORIZONTAL_BAR);
+        y += 6;
+        int y1 = y;
+        y += 4;
+
+        this.drawString(ctx, x1     , y, 0xFFFFFFFF, header1);
+        this.drawString(ctx, x2 + 20, y, 0xFFFFFFFF, stackName);
+        y += 16;
+
+        this.drawString(ctx, x1, y, 0xFFFFFFFF, header2);
+        this.drawString(ctx, x2, y, 0xFFFFFFFF, strCountTotal);
+        y += 16;
+
+        this.drawString(ctx, x1, y, 0xFFFFFFFF, header3);
+        this.drawString(ctx, x2, y, 0xFFFFFFFF, strCountMissing);
+
+//            RenderUtils.drawRect(ctx, x2, y1, 16, 16, 0x20FFFFFF); // light background for the item
+        ctx.drawRect(x2, y1, 16, 16, 0x20FFFFFF); // light background for the item
+        ctx.renderItem(stack, x2, y1);
     }
 
     private String getFormattedCountString(int total, int maxStackSize)
@@ -366,17 +357,19 @@ public class WidgetMaterialListEntry extends WidgetListEntrySortable<MaterialLis
 
 	record ButtonListener(ButtonType type,
                           MaterialListBase materialList, MaterialListEntry entry,
-						  WidgetListMaterialList listWidget)
-            implements IButtonActionListener
+						  WidgetListMaterialList listWidget) implements IButtonActionHandler
 	{
 		@Override
-		public void actionPerformedWithButton(ButtonBase button, int mouseButton)
+		public boolean handleAction(ButtonBase button, int mouseButton)
 		{
 			if (this.type == ButtonType.IGNORE)
 			{
 				this.materialList.ignoreEntry(this.entry);
 				this.listWidget.refreshEntries();
+                return true;
 			}
+
+            return false;
 		}
 
 		public enum ButtonType

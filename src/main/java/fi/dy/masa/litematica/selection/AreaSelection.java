@@ -395,8 +395,20 @@ public class AreaSelection
 
         if (printMessage)
         {
-            String oldStr = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
-            String newStr = String.format("x: %d, y: %d, z: %d", newOrigin.getX(), newOrigin.getY(), newOrigin.getZ());
+            String oldStr;
+            String newStr;
+
+            if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+            {
+                oldStr = "x: ???, y: ???, z: ???";
+                newStr = "x: ???, y: ???, z: ???";
+            }
+            else
+            {
+                oldStr = String.format("x: %d, y: %d, z: %d", old.getX(), old.getY(), old.getZ());
+                newStr = String.format("x: %d, y: %d, z: %d", newOrigin.getX(), newOrigin.getY(), newOrigin.getZ());
+            }
+
             InfoUtils.showGuiOrActionBarMessage(MessageType.SUCCESS, "litematica.message.moved_selection", oldStr, newStr);
         }
     }
@@ -526,10 +538,56 @@ public class AreaSelection
         return area;
     }
 
+    public boolean isEmpty()
+    {
+        boolean result = true;
+
+        if (!this.name.equals("Unnamed"))
+        {
+            result = false;
+        }
+
+        Set<Map.Entry<String, Box>> set = this.subRegionBoxes.entrySet();
+
+        if (!set.isEmpty() && set.size() > 1)
+        {
+            result = false;
+        }
+        else
+        {
+            Optional<Map.Entry<String, Box>> first = set.stream().findFirst();
+
+            if (first.isPresent())
+            {
+                Map.Entry<String, Box> entry = first.get();
+
+                if (!entry.getKey().equals("Unnamed"))
+                {
+                    result = false;
+                }
+
+                Box box = entry.getValue();
+
+                if (box != null && !box.isEmpty())
+                {
+                    result = false;
+                }
+            }
+        }
+
+        return result;
+    }
+
     public JsonObject toJson()
     {
         JsonObject obj = new JsonObject();
         JsonArray arr = new JsonArray();
+
+        // Don't save the Default selection box
+        if (this.isEmpty())
+        {
+            return obj;
+        }
 
         for (Box box : this.subRegionBoxes.values())
         {

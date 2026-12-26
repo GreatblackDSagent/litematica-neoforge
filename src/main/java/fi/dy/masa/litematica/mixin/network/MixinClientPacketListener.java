@@ -65,11 +65,11 @@ public abstract class MixinClientPacketListener
         if (payload.type().id().equals(DataManager.CARPET_HELLO))
         {
             Litematica.debugLog("MixinClientPlayNetworkHandler#litematica_onCustomPayload(): received carpet hello packet");
-            DataManager.setIsCarpetServer(true);
+            DataManager.getInstance().setIsCarpetServer(true);
         }
         else if (payload.type().id().getNamespace().equals("servux"))
         {
-            DataManager.setHasServuxServer(true);
+            DataManager.getInstance().setHasServuxServer(true);
         }
     }
 
@@ -79,16 +79,6 @@ public abstract class MixinClientPacketListener
         if (Configs.Generic.ENTITY_DATA_SYNC_BACKUP.getBooleanValue())
         {
             EntityDataManager.getInstance().handleVanillaQueryNbt(packet.getTransactionId(), packet.getTag());
-        }
-    }
-
-    @Inject(method = "handleCommands", at = @At("RETURN"))
-    private void minihud_onCommandTree(CallbackInfo ci)
-    {
-        if (Configs.Generic.ENTITY_DATA_SYNC_BACKUP.getBooleanValue())
-        {
-            // when the player becomes OP, the server sends the command tree to the client
-            EntityDataManager.getInstance().resetOpCheck();
         }
     }
 }

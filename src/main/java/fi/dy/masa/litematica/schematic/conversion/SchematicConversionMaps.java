@@ -535,6 +535,10 @@ public class SchematicConversionMaps
 	{
 		try
 		{
+			// 26.3+ They removed Beds as a Tile Entity.
+			oldBlockEntity = checkForTERemovals(oldBlockEntity, oldVersion);
+			if (oldBlockEntity.isEmpty()) { return oldBlockEntity; }
+
 			// FIXME -- for some reason this fails as a CompoundData
 			CompoundTag oldTags = DataConverterNbt.toVanillaCompound(oldBlockEntity);
 			CompoundTag result = (CompoundTag) DataFixers.getDataFixer()
@@ -569,6 +573,19 @@ public class SchematicConversionMaps
 			                       oldEntity.getStringOrDefault("id", "?"));
 			return oldEntity;
 		}
+	}
+
+	public static CompoundData checkForTERemovals(CompoundData tags, int minecraftDataVersion)
+	{
+		String id = tags.getStringOrDefault("id", "");
+
+		switch (id)
+		{
+			case "minecraft:bed" -> tags = new CompoundData();
+			default -> {}
+		}
+
+		return tags;
 	}
 
 	// Fix missing "id" tags.  This seems to be an issue with 1.19.x litematics.
@@ -677,6 +694,10 @@ public class SchematicConversionMaps
 		else if (tags.containsLenient("facing") || tags.containsLenient("extending"))
 		{
 			tags.putString("id", "minecraft:piston");
+		}
+		else if (tags.containsLenient("Text1") || tags.containsLenient("Text2") || tags.containsLenient("Text3") || tags.containsLenient("Text4"))
+		{
+			tags.putString("id", "minecraft:sign");
 		}
 		else if (tags.containsLenient("x") && tags.containsLenient("y") && tags.containsLenient("z"))
 		{

@@ -466,8 +466,9 @@ public class WorldUtils
 
         StructureTemplate template = new StructureTemplate();
         template.fillFromWorld(holder.world(), BlockPos.ZERO, size, ignoreEntities == false, List.of(Blocks.STRUCTURE_VOID));
+        template.author = Minecraft.getInstance().player.getName().getString();
 
-//        world.clearEntities();
+        //        world.clearEntities();
         TemporaryWorldManager.INSTANCE.removeTemporaryWorld("litematic_to_structure");
         return template;
     }
@@ -777,6 +778,7 @@ public class WorldUtils
             BlockState stateSchematic = world.getBlockState(pos);
             BlockState stateClient = mc.level.getBlockState(pos);
             ItemStack stack = MaterialCache.getInstance().getRequiredBuildItemForState(stateSchematic, world, pos);
+            // Ignore's if item is a block entity for the most part (ie; no inventory etc.)
 
             if (stateSchematic.is(BlockTags.AIR))
             {

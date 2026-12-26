@@ -38,6 +38,7 @@ import fi.dy.masa.malilib.gui.Message.MessageType;
 import fi.dy.masa.malilib.interfaces.IStringDualConsumerFeedback;
 import fi.dy.masa.malilib.util.GuiUtils;
 import fi.dy.masa.malilib.util.InfoUtils;
+import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.data.tag.BaseData;
 import fi.dy.masa.malilib.util.data.tag.CompoundData;
 import fi.dy.masa.malilib.util.data.tag.ListData;
@@ -1026,9 +1027,9 @@ public class SchematicUtils
         return boxMinRel;
         */
 
-        return new BlockPos(Mth.clamp(startX, 0, size.getX() - 1),
-                            Mth.clamp(startY, 0, size.getY() - 1),
-                            Mth.clamp(startZ, 0, size.getZ() - 1));
+        return new BlockPos(MathUtils.clamp(startX, 0, size.getX() - 1),
+                            MathUtils.clamp(startY, 0, size.getY() - 1),
+                            MathUtils.clamp(startZ, 0, size.getZ() - 1));
     }
 
     @Nullable

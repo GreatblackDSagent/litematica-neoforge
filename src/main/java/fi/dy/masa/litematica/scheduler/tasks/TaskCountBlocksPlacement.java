@@ -9,6 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -20,7 +21,9 @@ import fi.dy.masa.malilib.util.nbt.NbtView;
 import fi.dy.masa.litematica.config.Configs;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.materials.IMaterialList;
+import fi.dy.masa.litematica.materials.MaterialListBlockEntityInfo;
 import fi.dy.masa.litematica.materials.MaterialListEntityInfo;
+import fi.dy.masa.litematica.materials.MaterialListInfoResult;
 import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
 import fi.dy.masa.litematica.schematic.placement.SubRegionPlacement.RequiredEnabled;
 import fi.dy.masa.litematica.selection.Box;
@@ -71,6 +74,38 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
         {
             BlockState stateClient = this.clientWorld.getBlockState(pos);
 
+            if (Configs.Generic.MATERIAL_LIST_BLOCK_ENTITY_DATA.getBooleanValue() && stateSchematic.hasBlockEntity())
+            {
+                MaterialListBlockEntityInfo clientInfo = MaterialListBlockEntityInfo.create(this.clientWorld, pos.immutable(), stateClient);
+                MaterialListBlockEntityInfo schematicInfo = MaterialListBlockEntityInfo.create(this.schematicWorld, pos.immutable(), stateSchematic);
+
+                if (schematicInfo != null)
+                {
+                    this.blockEntityTotal.addTo(schematicInfo, 1);
+
+                    if (stateClient.isAir())
+                    {
+                        this.blockEntityMissing.addTo(schematicInfo, 1);
+                    }
+                    else if (clientInfo != null)
+                    {
+                        MaterialListInfoResult result = schematicInfo.compare(clientInfo);
+
+                        // TODO -- Check the Data also, probably via a Config
+                        if (!result.isMatchedIgnorePosAndData())
+                        {
+                            this.blockEntityMismatch.addTo(schematicInfo, 1);
+                        }
+                    }
+                    else
+                    {
+                        this.blockEntityMissing.addTo(schematicInfo, 1);
+                    }
+                }
+
+                return;
+            }
+
             this.countsTotal.addTo(stateSchematic, 1);
 
             if (stateClient.isAir())
@@ -92,6 +127,7 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
 
     /**
      * Only counts Pick Stack entities (Cushions, Item Frames, Armor Stands, etc.)
+     * -- This does not cause nearly as much lag as Block Entities; and usually only grabs the "client" available NBT
      */
     @Override
     protected void countEntitiesInBox(final AABB enclosingBox, final List<Entity> clientEntities, final List<Entity> schematicEntities)
@@ -100,8 +136,10 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
         List<UUID> checkedFor = new ArrayList<>();
         List<UUID> accountedFor = new ArrayList<>();
 
+        // TODO -- Rewrite to include the 'MaterialListEntityInfo.compare()'
         for (Entity entry : schematicEntities)
         {
+            if (entry instanceof Leashable l) { l.setLeashData(null); }     // Can cause crashes.
             if (enclosingBox.contains(entry.position()))
             {
                 ItemStack pickStack = entry.getPickResult();
@@ -116,7 +154,7 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
 
                     if (data != null && !data.isEmpty())
                     {
-                        MaterialListEntityInfo entityInfo = new MaterialListEntityInfo(pos, data, pickStack);
+                        MaterialListEntityInfo entityInfo = new MaterialListEntityInfo(pos, data, pickStack, true);
                         this.entitiesTotal.addTo(entityInfo, 1);
 
                         if (clientEntities.isEmpty())
@@ -156,7 +194,7 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
 
                                         if (data2 != null && !data2.isEmpty())
                                         {
-                                            this.entitiesMismatch.addTo(new MaterialListEntityInfo(pos2, data2, pickStack2), 1);
+                                            this.entitiesMismatch.addTo(new MaterialListEntityInfo(pos2, data2, pickStack2, false), 1);
                                         }
                                     }
 
@@ -192,13 +230,16 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
                         if (pickStack2 != null && !pickStack2.isEmpty())
                         {
                             NbtView view2 = NbtView.getWriter(registry);
-                            entry.save(view2.getWriter());
-                            Vec3 pos2 = entry.position();
-                            CompoundData data2 = view2.readData();
 
-                            if (data2 != null && !data2.isEmpty())
+                            if (entry.save(view2.getWriter()))
                             {
-                                this.entitiesMismatch.addTo(new MaterialListEntityInfo(pos2, data2, pickStack2), 1);
+                                Vec3 pos2 = entry.position();
+                                CompoundData data2 = view2.readData();
+
+                                if (data2 != null && !data2.isEmpty())
+                                {
+                                    this.entitiesMismatch.addTo(new MaterialListEntityInfo(pos2, data2, pickStack2, false), 1);
+                                }
                             }
                         }
                     }
@@ -207,6 +248,7 @@ public class TaskCountBlocksPlacement extends TaskCountBlocksBase
         }
     }
 
+    // TODO -- Rewrite to include the 'MaterialListEntityInfo.compare()'
     // Compare an entity Type and position only
     private boolean compareEntity(MaterialListEntityInfo info, Entity test)
     {

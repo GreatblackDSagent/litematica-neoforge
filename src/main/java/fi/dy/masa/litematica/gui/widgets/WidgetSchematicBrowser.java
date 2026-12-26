@@ -5,19 +5,22 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import javax.annotation.Nullable;
-import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.core.Vec3i;
-import net.minecraft.resources.Identifier;
-import fi.dy.masa.malilib.render.GuiContext;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.lang3.tuple.Pair;
+
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.gui.GuiPipeline;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.core.Vec3i;
+import net.minecraft.resources.Identifier;
+
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetFileBrowserBase;
-import fi.dy.masa.malilib.render.RenderUtils;
+import fi.dy.masa.malilib.render.GuiContext;
+import fi.dy.masa.malilib.util.MathUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.data.Schema;
-import com.mojang.blaze3d.platform.NativeImage;
 import fi.dy.masa.litematica.Litematica;
 import fi.dy.masa.litematica.Reference;
 import fi.dy.masa.litematica.data.DataManager;
@@ -36,7 +39,8 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
     protected final Map<Path, SchematicMetadata> cachedMetadata = new HashMap<>();
     protected final Map<Path, SchematicSchema> cachedVersion = new HashMap<>();
-    protected final Map<Path, Pair<Identifier, DynamicTexture>> cachedPreviewImages = new HashMap<>();
+    // PreviewImage TextureResources need to be closed when done, since ExternalTextureProvider doesn't manage lifetime.
+    protected final Map<Path, PreviewImage> cachedPreviewImages = new HashMap<>();
     protected final Map<Path, MaterialListPreview> cachedMatsMetadata = new HashMap<>();
     protected final GuiSchematicBrowserBase parent;
     protected final int infoWidth;
@@ -60,11 +64,11 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
     }
 
     @Override
-    public void onClose()
+    public void removed()
     {
-        super.onClose();
+        super.removed();
 
-        this.clearPreviewImages();
+        this.clearSchematicMetadataCache();
     }
 
     @Override
@@ -80,7 +84,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
     }
 
     @Override
-    protected void drawAdditionalContents(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawAdditionalContents(GuiContext ctx)
     {
         this.drawSelectedSchematicInfo(ctx, this.getLastSelectedEntry());
     }
@@ -91,7 +95,8 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         int y = this.posY;
         int height = Math.min(this.infoHeight, this.parent.getMaxInfoHeight());
 
-        RenderUtils.drawOutlinedBox(ctx, x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
+//        RenderUtils.drawOutlinedBox(ctx, x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
 
         if (entry == null)
         {
@@ -99,7 +104,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
         }
 
         FileType type = FileType.fromName(entry.getName());
-        boolean matType = type == FileType.JSON || type == FileType.TEXT;
+        boolean matType = type == FileType.JSON;
         boolean schemType = type == FileType.LITEMATICA_SCHEMATIC || type == FileType.SPONGE_SCHEMATIC || type == FileType.VANILLA_STRUCTURE || type == FileType.SCHEMATICA_SCHEMATIC;
         Pair<SchematicSchema, SchematicMetadata> metaPair = schemType ? this.getSchematicVersionAndMetadata(entry) : null;
         MaterialListPreview listData = matType ? this.getMaterialListPreview(entry) : null;
@@ -125,53 +130,53 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
             int valueColor = 0xFFFFFFFF;
 
             String str = StringUtils.translate("litematica.gui.label.schematic_info.name");
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
-            this.drawString(ctx, meta.getName(), x + 4, y, valueColor);
+            ctx.drawString(meta.getName(), x + 4, y, valueColor, false);
             y += 12;
 
             str = StringUtils.translate("litematica.gui.label.schematic_info.schematic_author", meta.getAuthor());
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
             String strDate = DATE_FORMAT.format(new Date(meta.getTimeCreated()));
             str = StringUtils.translate("litematica.gui.label.schematic_info.time_created", strDate);
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
             if (meta.hasBeenModified())
             {
                 strDate = DATE_FORMAT.format(new Date(meta.getTimeModified()));
                 str = StringUtils.translate("litematica.gui.label.schematic_info.time_modified", strDate);
-                this.drawString(ctx, str, x, y, textColor);
+                ctx.drawString(str, x, y, textColor, false);
                 y += 12;
             }
 
             str = StringUtils.translate("litematica.gui.label.schematic_info.region_count", meta.getRegionCount());
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
             if (this.parent.getScreenHeight() >= 340)
             {
                 str = StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume());
-                this.drawString(ctx, str, x, y, textColor);
+                ctx.drawString(str, x, y, textColor, false);
                 y += 12;
 
                 if (meta.getTotalBlocks() > 0)
                 {
                     str = StringUtils.translate("litematica.gui.label.schematic_info.total_blocks", meta.getTotalBlocks());
-                    this.drawString(ctx, str, x, y, textColor);
+                    ctx.drawString(str, x, y, textColor, false);
                     y += 12;
                 }
 
                 str = StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size");
-                this.drawString(ctx, str, x, y, textColor);
+                ctx.drawString(str, x, y, textColor, false);
                 y += 12;
 
                 Vec3i areaSize = meta.getEnclosingSize();
                 String tmp = String.format("%d x %d x %d", areaSize.getX(), areaSize.getY(), areaSize.getZ());
-                this.drawString(ctx, tmp, x + 4, y, valueColor);
+                ctx.drawString(tmp, x + 4, y, valueColor, false);
                 y += 12;
             }
             else
@@ -179,20 +184,20 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                 if (meta.getTotalBlocks() > 0)
                 {
                     str = StringUtils.translate("litematica.gui.label.schematic_info.total_blocks_and_volume", meta.getTotalBlocks(), meta.getTotalVolume());
-                    this.drawString(ctx, str, x, y, textColor);
+                    ctx.drawString(str, x, y, textColor, false);
                     y += 12;
                 }
                 else
                 {
                     str = StringUtils.translate("litematica.gui.label.schematic_info.total_volume", meta.getTotalVolume());
-                    this.drawString(ctx, str, x, y, textColor);
+                    ctx.drawString(str, x, y, textColor, false);
                     y += 12;
                 }
 
                 Vec3i areaSize = meta.getEnclosingSize();
                 String tmp = String.format("%d x %d x %d", areaSize.getX(), areaSize.getY(), areaSize.getZ());
                 str = StringUtils.translate("litematica.gui.label.schematic_info.enclosing_size_value", tmp);
-                this.drawString(ctx, str, x, y, textColor);
+                ctx.drawString(str, x, y, textColor, false);
                 y += 12;
             }
 
@@ -203,19 +208,19 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                     case LITEMATICA_SCHEMATIC ->
                     {
                         str = StringUtils.translate("litematica.gui.label.schematic_info.version", version.litematicVersion());
-                        this.drawString(ctx, str, x, y, textColor);
+                        ctx.drawString(str, x, y, textColor, false);
                         y += 12;
                     }
                     case SPONGE_SCHEMATIC ->
                     {
                         str = StringUtils.translate("litematica.gui.label.schematic_info.sponge_version", version.litematicVersion());
-                        this.drawString(ctx, str, x, y, textColor);
+                        ctx.drawString(str, x, y, textColor, false);
                         y += 12;
                     }
                     case VANILLA_STRUCTURE ->
                     {
                         str = StringUtils.translate("litematica.gui.label.schematic_info.vanilla_version");
-                        this.drawString(ctx, str, x, y, textColor);
+                        ctx.drawString(str, x, y, textColor, false);
                         y += 12;
                     }
                     // Not supported
@@ -234,7 +239,7 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                     {
                         str = StringUtils.translate("litematica.gui.label.schematic_info.schema", schema.getString(), version.minecraftDataVersion());
                     }
-                    this.drawString(ctx, str, x, y, textColor);
+                    ctx.drawString(str, x, y, textColor, false);
                     y += 12;
                 }
             }
@@ -245,14 +250,14 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
             */
             //y += 12;
 
-            Pair<Identifier, DynamicTexture> pair = this.cachedPreviewImages.get(entry.getFullPath());
+            PreviewImage previewImage = this.cachedPreviewImages.get(entry.getFullPath());
 
-            if (pair != null && pair.getRight().getPixels() != null)
+            if (previewImage != null)
             {
                 //y += 14;
                 y += 12;
 
-                int iconSize = pair.getRight().getPixels().getWidth();
+                int iconSize = MathUtils.min(previewImage.width(), previewImage.height());
                 boolean needsScaling = height < this.infoHeight;
 
                 if (needsScaling)
@@ -260,9 +265,9 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                     iconSize = height - y + this.posY - 6;
                 }
 
-                RenderUtils.drawOutlinedBox(ctx, x + 4, y, iconSize, iconSize, 0xA0000000, COLOR_HORIZONTAL_BAR);
-
-                ctx.blit(RenderPipelines.GUI_TEXTURED, pair.getLeft(), x + 4, y, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize);
+//                RenderUtils.drawOutlinedBox(ctx, x + 4, y, iconSize, iconSize, 0xA0000000, COLOR_HORIZONTAL_BAR);
+                ctx.drawOutlinedBox(x + 4, y, iconSize, iconSize, 0xA0000000, COLOR_HORIZONTAL_BAR);
+                ctx.blit(GuiPipeline.TEXTURED, previewImage.id(), x + 4, y, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize);
             }
         }
         else        // Material List Info Panel
@@ -273,25 +278,25 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
             int valueColor = 0xFFFFFFFF;
 
             String str = StringUtils.translate("litematica.gui.label.material_list_info.title_colon");
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
-            this.drawString(ctx, FileType.getString(listData.type()), x + 4, y, valueColor);
+            ctx.drawString(FileType.getString(listData.type()), x + 4, y, valueColor, false);
             y += 12;
 
             str = StringUtils.translate("litematica.gui.label.material_list_info.name");
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
-            this.drawString(ctx, listData.name(), x + 4, y, valueColor);
+            ctx.drawString(listData.name(), x + 4, y, valueColor, false);
             y += 12;
 
             str = StringUtils.translate("litematica.gui.label.material_list_info.item_count");
-            this.drawString(ctx, str, x, y, textColor);
+            ctx.drawString(str, x, y, textColor, false);
             y += 12;
 
             str = String.format("%03d", listData.itemCount());
-            this.drawString(ctx, str, x + 4, y, valueColor);
+            ctx.drawString(str, x + 4, y, valueColor, false);
             y += 12;
         }
     }
@@ -300,7 +305,6 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
     {
         this.clearPreviewImages();
         this.cachedMetadata.clear();
-        this.cachedPreviewImages.clear();
         this.cachedVersion.clear();
         this.cachedMatsMetadata.clear();
     }
@@ -381,10 +385,13 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
     private void clearPreviewImages()
     {
-        for (Pair<Identifier, DynamicTexture> pair : this.cachedPreviewImages.values())
+        for (PreviewImage previewImage : this.cachedPreviewImages.values())
         {
-            this.mc.getTextureManager().release(pair.getLeft());
+            this.mc.getTextureManager().release(previewImage.id());
+            previewImage.image().close();
         }
+
+        this.cachedPreviewImages.clear();
     }
 
     private void createPreviewImage(Path file, SchematicMetadata meta)
@@ -397,12 +404,11 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
 
             if ((size * size) == previewImageData.length)
             {
-                try
+                try (NativeImage image = new NativeImage(size, size, false))
                 {
-                    NativeImage image = new NativeImage(size, size, false);
                     Identifier rl = Identifier.fromNamespaceAndPath(Reference.MOD_ID, DigestUtils.sha1Hex(file.toAbsolutePath().toString()));
-                    DynamicTexture tex = new DynamicTexture(rl::toString, image);
-                    this.mc.getTextureManager().register(rl, tex);
+//                    DynamicTexture tex = new DynamicTexture(rl::toString, image);
+//                    this.mc.getTextureManager().register(rl, tex);
 
                     for (int y = 0, i = 0; y < size; ++y)
                     {
@@ -415,9 +421,11 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                         }
                     }
 
-                    tex.upload();
+//                    tex.upload();
 
-                    this.cachedPreviewImages.put(file, Pair.of(rl, tex));
+                    TextureResources tex = TextureResources.from2dImage(rl::toString, image);
+                    this.cachedPreviewImages.put(file, new PreviewImage(rl, tex, image.getWidth(), image.getHeight()));
+                    this.mc.getTextureManager().registerProvider(rl, new ExternalTextureProvider(tex));
                 }
                 catch (Exception e)
                 {
@@ -451,8 +459,12 @@ public class WidgetSchematicBrowser extends WidgetFileBrowserBase
                     name.endsWith(".schem") ||
                     name.endsWith(".schematic") ||
                     name.endsWith(".nbt") ||
-                    name.endsWith(MaterialListCustom.JSON_FILE_EXTENSION) ||
-                    name.endsWith(MaterialListCustom.TEXT_FILE_EXTENSION);
+                    name.endsWith(MaterialListCustom.JSON_FILE_EXTENSION);
         }
+    }
+
+    protected record PreviewImage(Identifier id, TextureResources image, int width, int height)
+    {
+
     }
 }

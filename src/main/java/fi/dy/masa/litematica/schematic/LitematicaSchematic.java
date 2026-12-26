@@ -18,8 +18,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.*;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -62,7 +60,6 @@ import fi.dy.masa.malilib.util.data.tag.converter.DataConverterNbt;
 import fi.dy.masa.malilib.util.data.tag.util.DataFileUtils;
 import fi.dy.masa.malilib.util.data.tag.util.DataTypeUtils;
 import fi.dy.masa.malilib.util.nbt.NbtKeys;
-import fi.dy.masa.malilib.util.nbt.NbtUtils;
 import fi.dy.masa.malilib.util.nbt.NbtView;
 import fi.dy.masa.malilib.util.position.IntBoundingBox;
 import fi.dy.masa.litematica.Litematica;
@@ -111,18 +108,16 @@ public class LitematicaSchematic
 	private final Map<String, BlockPos> subRegionPositions = new HashMap<>();
 	private final Map<String, BlockPos> subRegionSizes = new HashMap<>();
 	private final SchematicMetadata metadata = new SchematicMetadata();
-	private final SchematicConverter converter;
 	private int totalBlocksReadFromWorld;
 	@Nullable
 	private final Path schematicFile;
 	private final FileType schematicType;
 
-	public LitematicaSchematic(Path file, CompoundData nbt, FileType type)
+	public LitematicaSchematic(@Nullable Path file, CompoundData nbt, FileType type)
 	{
 		this.readFromData(nbt);
 		this.schematicFile = file;
 		this.schematicType = type;
-		this.converter = SchematicConverter.createForLitematica();
 	}
 
 	private LitematicaSchematic(@Nullable Path file)
@@ -134,7 +129,6 @@ public class LitematicaSchematic
 	{
 		this.schematicFile = file;
 		this.schematicType = schematicType;
-		this.converter = SchematicConverter.createForLitematica();
 	}
 
 	@Nullable
@@ -701,10 +695,12 @@ public class LitematicaSchematic
 
 				CompoundData tag = info.nbt().copy();
 
+				// Fix Broken (BlockPos) NBT values
 				if (entity instanceof BlockAttachedEntity ba)
 				{
 					ba.setPos(x, y, z);
-					tag.putCodec(NbtKeys.ATTACHED_BLOCK_POS, BlockPos.CODEC, ba.getPos());
+//					tag.putCodec(NbtKeys.ATTACHED_BLOCK_POS, BlockPos.CODEC, ba.getPos());
+					tag.putCodec(NbtKeys.ATTACHED_BLOCK_POS, BlockPos.CODEC, new BlockPos((int) x, (int) y, (int) z));
 				}
 				else
 				{
@@ -839,6 +835,37 @@ public class LitematicaSchematic
 
 //                    NbtUtils.putVec3dCodec(tag, posVec, "Pos");
 					DataTypeUtils.putVec3dCodec(tag, posVec, NbtKeys.POS);
+
+					// Fix Passenger Positions
+					if (tag.containsList("Passengers", Constants.NBT.TAG_COMPOUND))
+					{
+						ListData passengers = tag.getList("Passengers");
+						ListData newList = new ListData();
+						boolean changed = false;
+
+						for (int i = 0; i < passengers.size(); i++)
+						{
+							CompoundData passenger = passengers.getCompoundAt(i);
+
+							if (passenger != null && !passenger.isEmpty() &&
+								passenger.containsLenient(NbtKeys.POS))
+							{
+								Vec3 entryPos = DataTypeUtils.getVec3dCodec(passenger, NbtKeys.POS);
+								Vec3 adjPos = new Vec3(entryPos.x() - regionPosAbs.getX(), entryPos.y() - regionPosAbs.getY(), entryPos.z() - regionPosAbs.getZ());
+
+								DataTypeUtils.putVec3dCodec(passenger, adjPos, NbtKeys.POS);
+								changed = true;
+							}
+
+							newList.add(passenger);
+						}
+
+						if (changed)
+						{
+							tag.put("Passengers", newList);
+						}
+					}
+
 					list.add(new EntityInfo(posVec, tag));
 				}
 			}
@@ -974,6 +1001,37 @@ public class LitematicaSchematic
 
 //                        NbtUtils.putVec3dCodec(tag, posVec, "Pos");
 						DataTypeUtils.putVec3dCodec(tag, posVec, NbtKeys.POS);
+
+						// Fix Passenger Positions
+						if (tag.containsList("Passengers", Constants.NBT.TAG_COMPOUND))
+						{
+							ListData passengers = tag.getList("Passengers");
+							ListData newList = new ListData();
+							boolean changed = false;
+
+							for (int i = 0; i < passengers.size(); i++)
+							{
+								CompoundData passenger = passengers.getCompoundAt(i);
+
+								if (passenger != null && !passenger.isEmpty() &&
+									passenger.containsLenient(NbtKeys.POS))
+								{
+									Vec3 entryPos = DataTypeUtils.getVec3dCodec(passenger, NbtKeys.POS);
+									Vec3 adjPos = new Vec3(entryPos.x() - regionPosAbs.getX(), entryPos.y() - regionPosAbs.getY(), entryPos.z() - regionPosAbs.getZ());
+
+									DataTypeUtils.putVec3dCodec(passenger, adjPos, NbtKeys.POS);
+									changed = true;
+								}
+
+								newList.add(passenger);
+							}
+
+							if (changed)
+							{
+								tag.put("Passengers", newList);
+							}
+						}
+
 						list.add(new EntityInfo(posVec, tag));
 						existingEntities.add(uuid);
 					}
@@ -2536,9 +2594,10 @@ public class LitematicaSchematic
 	{
 		List<BlockState> states = getStatesFromPaletteData(palette);
 
-		if (this.converter.createPostProcessStateFilter(states))
+		SchematicConverter converter = SchematicConverter.createForLitematica(this.metadata.minecraftDataVersion);
+		Map<BlockState, SchematicConversionFixers.IStateFixer> postProcessingFilter = converter.createPostProcessStateFilter(states);
+		if (postProcessingFilter.isEmpty() == false)
 		{
-			IdentityHashMap<BlockState, SchematicConversionFixers.IStateFixer> postProcessingFilter = this.converter.getPostProcessStateFilter();
 			SchematicConverter.postProcessBlocks(container, tiles, postProcessingFilter);
 		}
 	}
@@ -2637,7 +2696,9 @@ public class LitematicaSchematic
 
 			for (BlockPos key : oldTE.keySet())
 			{
-				newTE.put(key, SchematicConversionMaps.updateBlockEntity(SchematicConversionMaps.checkForIdTag(oldTE.get(key), minecraftDataVersion), minecraftDataVersion));
+				CompoundData tags = SchematicConversionMaps.updateBlockEntity(SchematicConversionMaps.checkForIdTag(oldTE.get(key), minecraftDataVersion), minecraftDataVersion);
+				if (!tags.isEmpty())
+				newTE.put(key, tags);
 			}
 
 			return newTE;
@@ -2928,15 +2989,13 @@ public class LitematicaSchematic
 			if (downgrade)
 			{
 //                NbtUtils.writeCompoundTagToCompressedFile(this.writeToNBT_v6(), fileSchematic);
-				DataFileUtils.writeCompoundDataToCompressedNbtFile(fileSchematic, this.writeToData_v6());
+				return DataFileUtils.writeCompoundDataToCompressedNbtFile(fileSchematic, this.writeToData_v6());
 			}
 			else
 			{
 //                NbtUtils.writeCompoundTagToCompressedFile(this.writeToNBT(), fileSchematic);
-				DataFileUtils.writeCompoundDataToCompressedNbtFile(fileSchematic, this.writeToData());
+				return DataFileUtils.writeCompoundDataToCompressedNbtFile(fileSchematic, this.writeToData());
 			}
-
-			return true;
 		}
 		catch (Throwable e)
 		{
@@ -3143,7 +3202,7 @@ public class LitematicaSchematic
 			type = FileType.fromFile(file);
 		}
 
-		if (type == FileType.INVALID || type == FileType.TEXT || type == FileType.JSON)
+		if (type == FileType.INVALID || type == FileType.JSON)
 		{
 			return null;
 		}

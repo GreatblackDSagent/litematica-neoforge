@@ -2,14 +2,14 @@ package fi.dy.masa.litematica.gui.widgets;
 
 import java.util.ArrayList;
 import java.util.List;
-import fi.dy.masa.litematica.schematic.projects.SchematicProject;
-import fi.dy.masa.litematica.schematic.projects.SchematicVersion;
+
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListEntryBase;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.malilib.util.time.TimeFormat;
+import fi.dy.masa.litematica.schematic.projects.SchematicProject;
+import fi.dy.masa.litematica.schematic.projects.SchematicVersion;
 
 public class WidgetSchematicVersion extends WidgetListEntryBase<SchematicVersion>
 {
@@ -26,28 +26,32 @@ public class WidgetSchematicVersion extends WidgetListEntryBase<SchematicVersion
     }
 
     @Override
-    public void render(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void render(GuiContext ctx, boolean selected)
     {
         boolean versionSelected = this.project.getCurrentVersion() == this.entry;
 
         // Draw a lighter background for the hovered and the selected entry
-        if (selected || versionSelected || this.isMouseOver(mouseX, mouseY))
+        if (selected || versionSelected || this.isSelected() || this.isMouseOver(ctx.mouseX(), ctx.mouseY()))
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0707070);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0707070);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0707070);
         }
         else if (this.isOdd)
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0101010);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0101010);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0101010);
         }
         // Draw a slightly lighter background for even entries
         else
         {
-            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0303030);
+//            RenderUtils.drawRect(ctx, this.x, this.y, this.width, this.height, 0xA0303030);
+            ctx.drawRect(this.x, this.y, this.width, this.height, 0xA0303030);
         }
 
-        if (versionSelected)
+        if (versionSelected || this.isSelected())
         {
-            RenderUtils.drawOutline(ctx, this.x, this.y, this.width, this.height, 0xFFE0E0E0);
+//            RenderUtils.drawOutline(ctx, this.x, this.y, this.width, this.height, 0xFFE0E0E0);
+            ctx.drawOutline(this.x, this.y, this.width, this.height, 0xFFE0E0E0);
         }
 
         String str = StringUtils.translate("litematica.gui.label.schematic_projects.version_entry", this.entry.getVersion(), this.entry.getName());
@@ -55,10 +59,10 @@ public class WidgetSchematicVersion extends WidgetListEntryBase<SchematicVersion
     }
 
     @Override
-    public void postRenderHovered(GuiContext ctx, int mouseX, int mouseY, boolean selected)
+    public void postRenderHovered(GuiContext ctx, boolean selected)
     {
         if (this.entry != null &&
-            GuiBase.isMouseOver(mouseX, mouseY, this.x, this.y, this.width, this.height))
+            GuiBase.isMouseOver(ctx.mouseX(), ctx.mouseY(), this.x, this.y, this.width, this.height))
         {
             List<String> text = new ArrayList<>();
 
@@ -90,9 +94,10 @@ public class WidgetSchematicVersion extends WidgetListEntryBase<SchematicVersion
                 }
             }
 
-            RenderUtils.drawHoverText(ctx, mouseX, mouseY, text);
+//            RenderUtils.drawHoverText(ctx, ctx.mouseX(), ctx.mouseY(), text);
+            ctx.drawHoverText(ctx.mouseX(), ctx.mouseY(), text);
         }
 
-        super.postRenderHovered(ctx, mouseX, mouseY, selected);
+        super.postRenderHovered(ctx, selected);
     }
 }

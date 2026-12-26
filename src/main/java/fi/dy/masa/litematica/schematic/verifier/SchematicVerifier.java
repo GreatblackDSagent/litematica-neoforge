@@ -176,7 +176,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
 
     public int getTotalErrors()
     {
-        return this.getMismatchedBlocks() +
+        return  this.getMismatchedBlocks() +
                 this.getMismatchedStates() +
                 this.getExtraBlocks() +
                 this.getMissingBlocks() +
@@ -471,7 +471,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
 
             while (iter.hasNext())
             {
-                if ((System.nanoTime() - DataManager.getClientTickStartTime()) >= 50000000L)
+                if ((System.nanoTime() - DataManager.getInstance().getClientTickStartTime()) >= 50000000L)
                 {
                     break;
                 }
@@ -712,6 +712,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
                 {
                     ++this.correctStatesCount;
                 }
+
                 return;
             }
 
@@ -731,9 +732,9 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
                     }
                     else
                     {
+                        // TODO -- Check Block Entities; or just left Tech Utils do it
                         if (stateSchematic.getBlock() != stateClient.getBlock())
                         {
-							// FIXME TODO
                             if (Configs.Generic.ENABLE_DIFFERENT_BLOCKS.getBooleanValue() &&
                                 fi.dy.masa.malilib.util.game.BlockUtils.isInSameGroup(stateSchematic, stateClient))
                             {
@@ -793,7 +794,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
     {
         if (this.mc.player != null)
         {
-            int maxEntries = Configs.InfoOverlays.VERIFIER_ERROR_HILIGHT_MAX_POSITIONS.getIntegerValue();
+            int maxEntries = Configs.InfoOverlays.VERIFIER_ERROR_HIGHLIGHT_MAX_POSITIONS.getIntegerValue();
 
             // This needs to happen first
             BlockPos centerPos = BlockPos.containing(this.mc.player.position());
@@ -919,7 +920,7 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
 
             if (mismatchType != null)
             {
-                this.infoHudLines.add(String.format("%s%s%s", mismatchType.getFormattingCode(), mismatchType.getDisplayname(), rst));
+                this.infoHudLines.add(String.format("%s%s%s", mismatchType.getFormattingCode(), mismatchType.getDisplayName(), rst));
             }
             else
             {
@@ -934,7 +935,15 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
                 MismatchRenderPos entry = positionList.get(i);
                 BlockPos pos = entry.pos;
                 String pre = entry.type.getColorCode();
-                this.infoHudLines.add(String.format("%sx: %5d, y: %3d, z: %5d%s", pre, pos.getX(), pos.getY(), pos.getZ(), rst));
+
+                if (Configs.Generic.OBFUSCATE_COORDINATES.getBooleanValue())
+                {
+                    this.infoHudLines.add(String.format("%sx: ???, y: ???, z: ???%s", pre, rst));
+                }
+                else
+                {
+                    this.infoHudLines.add(String.format("%sx: %5d, y: %3d, z: %5d%s", pre, pos.getX(), pos.getY(), pos.getZ(), rst));
+                }
             }
         }
     }
@@ -1032,14 +1041,14 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
         CORRECT_STATE   (0x11FF11, "litematica.gui.label.schematic_verifier_display_type.correct_state", GuiBase.TXT_GREEN),
         DIFF_BLOCK      (0xFAF000, "litematica.gui.label.schematic_verifier_display_type.diff_blocks", GuiBase.TXT_YELLOW);
 
-        private final String unlocName;
+        private final String unlockName;
         private final String colorCode;
         private final Color4f color;
 
-        MismatchType(int color, String unlocName, String colorCode)
+        MismatchType(int color, String unlockName, String colorCode)
         {
             this.color = Color4f.fromColor(color, 1f);
-            this.unlocName = unlocName;
+            this.unlockName = unlockName;
             this.colorCode = colorCode;
         }
 
@@ -1048,9 +1057,9 @@ public class SchematicVerifier extends TaskBase implements IInfoHudRenderer
             return this.color;
         }
 
-        public String getDisplayname()
+        public String getDisplayName()
         {
-            return StringUtils.translate(this.unlocName);
+            return StringUtils.translate(this.unlockName);
         }
 
         public String getColorCode()

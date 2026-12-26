@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import org.apache.commons.lang3.tuple.Pair;
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 
@@ -31,8 +31,27 @@ public record ChunkRenderLayers()
         map.put(ChunkSectionLayer.SOLID,         Pair.of(LitematicaPipelines.LEGACY_SOLID_TERRAIN,          LitematicaPipelines.LEGACY_SOLID_TERRAIN_OFFSET));
         map.put(ChunkSectionLayer.CUTOUT,        Pair.of(LitematicaPipelines.LEGACY_CUTOUT_TERRAIN,         LitematicaPipelines.LEGACY_CUTOUT_TERRAIN_OFFSET));
         map.put(ChunkSectionLayer.TRANSLUCENT,   Pair.of(LitematicaPipelines.LEGACY_TRANSLUCENT,            LitematicaPipelines.LEGACY_TRANSLUCENT_OFFSET));
+//        map.put(ChunkSectionLayer.SOLID,         Pair.of(LitematicaPipelines.OVERRIDE_SOLID_TERRAIN,          LitematicaPipelines.OVERRIDE_SOLID_TERRAIN_OFFSET));
+//        map.put(ChunkSectionLayer.CUTOUT,        Pair.of(LitematicaPipelines.OVERRIDE_CUTOUT_TERRAIN,         LitematicaPipelines.OVERRIDE_CUTOUT_TERRAIN_OFFSET));
+//        map.put(ChunkSectionLayer.TRANSLUCENT,   Pair.of(LitematicaPipelines.OVERRIDE_TRANSLUCENT,            LitematicaPipelines.OVERRIDE_TRANSLUCENT_OFFSET));
 
         return map;
+    }
+
+    public static RenderPipeline getPipeline(ChunkSectionLayer layer, boolean renderAsTranslucent, boolean renderCollidingBlocks)
+    {
+        if (layer != ChunkSectionLayer.SOLID && layer != ChunkSectionLayer.CUTOUT && layer != ChunkSectionLayer.TRANSLUCENT)
+        {
+            throw new IllegalArgumentException("layer must be SOLID, CUTOUT or TRANSLUCENT");
+        }
+
+        return renderAsTranslucent
+               ? (renderCollidingBlocks
+                  ? PIPELINE_MAP.get(ChunkSectionLayer.TRANSLUCENT).getRight()
+                  : PIPELINE_MAP.get(ChunkSectionLayer.TRANSLUCENT).getLeft())
+               : (renderCollidingBlocks
+                  ? PIPELINE_MAP.get(layer).getRight()
+                  : PIPELINE_MAP.get(layer).getLeft());
     }
 
     public static Pair<RenderPipeline, RenderPipeline> getWireframe()

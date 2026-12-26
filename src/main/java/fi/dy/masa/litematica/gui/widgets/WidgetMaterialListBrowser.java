@@ -8,7 +8,6 @@ import javax.annotation.Nullable;
 import fi.dy.masa.malilib.gui.interfaces.ISelectionListener;
 import fi.dy.masa.malilib.gui.widgets.WidgetFileBrowserBase;
 import fi.dy.masa.malilib.render.GuiContext;
-import fi.dy.masa.malilib.render.RenderUtils;
 import fi.dy.masa.malilib.util.StringUtils;
 import fi.dy.masa.litematica.data.DataManager;
 import fi.dy.masa.litematica.gui.GuiMaterialListBrowserBase;
@@ -56,7 +55,7 @@ public class WidgetMaterialListBrowser extends WidgetFileBrowserBase
     }
 
     @Override
-    protected void drawAdditionalContents(GuiContext ctx, int mouseX, int mouseY)
+    protected void drawAdditionalContents(GuiContext ctx)
     {
         this.drawSelectedMaterialListInfo(ctx, this.getLastSelectedEntry());
     }
@@ -67,7 +66,8 @@ public class WidgetMaterialListBrowser extends WidgetFileBrowserBase
         int y = this.posY;
         int height = Math.min(this.infoHeight, this.parent.getMaxInfoHeight());
 
-        RenderUtils.drawOutlinedBox(ctx, x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
+//        RenderUtils.drawOutlinedBox(ctx, x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
+        ctx.drawOutlinedBox(x, y, this.infoWidth, height, 0xA0000000, COLOR_HORIZONTAL_BAR);
 
         if (entry == null)
         {
@@ -87,25 +87,31 @@ public class WidgetMaterialListBrowser extends WidgetFileBrowserBase
 	    int valueColor = 0xFFFFFFFF;
 
         String str = StringUtils.translate("litematica.gui.label.material_list_info.title_colon");
-        this.drawString(ctx, str, x, y, textColor);
+//        this.drawString(ctx, str, x, y, textColor);
+        ctx.drawString(str, x, y, textColor, false);
         y += 12;
 
-        this.drawString(ctx, FileType.getString(data.type()), x + 4, y, valueColor);
+//        this.drawString(ctx, FileType.getString(data.type()), x + 4, y, valueColor);
+        ctx.drawString(FileType.getString(data.type()), x + 4, y, valueColor, false);
         y += 12;
 
 	    str = StringUtils.translate("litematica.gui.label.material_list_info.name");
-	    this.drawString(ctx, str, x, y, textColor);
+//	    this.drawString(ctx, str, x, y, textColor);
+        ctx.drawString(str, x, y, textColor, false);
 	    y += 12;
 
-	    this.drawString(ctx, data.name(), x + 4, y, valueColor);
+//	    this.drawString(ctx, data.name(), x + 4, y, valueColor);
+        ctx.drawString(data.name(), x + 4, y, valueColor, false);
 	    y += 12;
 
 	    str = StringUtils.translate("litematica.gui.label.material_list_info.item_count");
-	    this.drawString(ctx, str, x, y, textColor);
+//	    this.drawString(ctx, str, x, y, textColor);
+        ctx.drawString(str, x, y, textColor, false);
 	    y += 12;
 
 	    str = String.format("%03d", data.itemCount());
-	    this.drawString(ctx, str, x + 4, y, valueColor);
+//	    this.drawString(ctx, str, x + 4, y, valueColor);
+        ctx.drawString(str, x + 4, y, valueColor, false);
 	    y += 12;
     }
 
@@ -154,8 +160,7 @@ public class WidgetMaterialListBrowser extends WidgetFileBrowserBase
         {
             String name = pathName.getFileName().toString();
 
-            return name.endsWith(MaterialListCustom.JSON_FILE_EXTENSION) ||
-                   name.endsWith(MaterialListCustom.TEXT_FILE_EXTENSION);
+            return name.endsWith(MaterialListCustom.JSON_FILE_EXTENSION);
         }
     }
 }

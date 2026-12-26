@@ -39,9 +39,9 @@ public class WidgetListSchematicVerificationResults extends WidgetListBase<Block
     }
 
     @Override
-    public void drawContents(GuiContext ctx, int mouseX, int mouseY, float partialTicks)
+    public void drawContents(GuiContext ctx)
     {
-        super.drawContents(ctx, mouseX, mouseY, partialTicks);
+        super.drawContents(ctx);
         lastScrollbarPosition = this.scrollBar.getValue();
     }
 
@@ -115,7 +115,7 @@ public class WidgetListSchematicVerificationResults extends WidgetListBase<Block
 
     private void addEntriesForType(MismatchType type)
     {
-        String title = type.getFormattingCode() + type.getDisplayname() + TXT_RST;
+        String title = type.getFormattingCode() + type.getDisplayName() + TXT_RST;
         this.listContents.add(new BlockMismatchEntry(type, title));
         List<BlockMismatch> list;
 

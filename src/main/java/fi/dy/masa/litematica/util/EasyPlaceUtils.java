@@ -475,8 +475,9 @@ public class EasyPlaceUtils
 		BlockState stateSchematic = schematicWorld.getBlockState(targetBlockPos);
 		BlockState stateClient = world.getBlockState(targetBlockPos);
 		ItemStack requiredStack = MaterialCache.getInstance().getRequiredBuildItemForState(stateSchematic, schematicWorld, targetBlockPos);
+        // Ignore's if item is a block entity for the most part (ie; no inventory etc.)
 
-		if (stateSchematic.is(BlockTags.AIR))
+        if (stateSchematic.is(BlockTags.AIR))
 		{
 			return InteractionResult.FAIL;
 		}
@@ -931,6 +932,30 @@ public class EasyPlaceUtils
 			//If the supporting block doesn't exist, fail
 			if (!((IMixinWallMountedBlock)stateBlock).litematica_invokeCanPlaceAt(stateSchematic, world, pos))
 				placementData.mustFail = true;
+		}
+		else if (stateBlock instanceof BaseRailBlock railBlock && world != null)
+		{
+			if (Block.canSupportRigidBlock(world, pos.below()) == false)
+			{
+				placementData.mustFail = true;
+			}
+			else
+			{
+				RailShape shape = stateSchematic.getValue(railBlock.getShapeProperty());
+				BlockPos slopeSupportPos = switch (shape)
+				{
+					case ASCENDING_EAST -> pos.east();
+					case ASCENDING_WEST -> pos.west();
+					case ASCENDING_NORTH -> pos.north();
+					case ASCENDING_SOUTH -> pos.south();
+					default -> null;
+				};
+
+				if (slopeSupportPos != null && Block.canSupportRigidBlock(world, slopeSupportPos) == false)
+				{
+					placementData.mustFail = true;
+				}
+			}
 		}
 
 		return placementData;
